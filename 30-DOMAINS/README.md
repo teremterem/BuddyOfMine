@@ -1,12 +1,9 @@
 # Browse domains by question
 
-There are no subject notes here yet. As you add them, group their links under questions you might ask when you come back. Give each link a short description so you can choose a note without opening every one.
+## What’s ready for Friday at the Lantern?
 
-For example, a trip might have two notes under one question.
+- [Last Out](last-out.md) covers the shared tablet, Kit’s trial and feature priorities.
 
-## What do I still need to sort out before the trip?
+## Which Buddy changes need review?
 
-- **Train tickets** — Which journeys are booked, and when does the return fare go on sale?
-- **Packing list** — What’s already in the bag, and what do I need to pick up on the way?
-
-Replace this example with your first question and a link to the note that answers it.
+- [Buddy setup](buddy.md) links to the activation change.
