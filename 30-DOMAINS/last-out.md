@@ -16,4 +16,5 @@ Jo marked “sweep stage” as “every show” and left “return suitcase” a
 
 ## Other ideas
 
+- [ ] Add the undo button Kit requested for Last Out. Keep Thursday clear of undo work. [460SA](../20-PRIORITIES/30-important.md)
 - [ ] Print little labels for the props. [VDMMX](../20-PRIORITIES/50-defer-forever.md)
