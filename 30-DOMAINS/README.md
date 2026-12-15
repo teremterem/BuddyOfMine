@@ -1,8 +1,8 @@
 # Browse domains by question
 
-## What did Kit find at the Lantern?
+## Where do I start with Last Out at the Lantern?
 
-- [Last Out](last-out.md) covers the shared tablet, Kit’s trial and feature priorities.
+- [Last Out](last-out/README.md) links to the project, volunteer guide and maintenance handover.
 
 ## Which Buddy changes need review?
 
