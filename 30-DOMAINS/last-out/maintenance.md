@@ -14,7 +14,7 @@ This is the README’s local setup. Starting it on a laptop won’t serve a sepa
 
 - Check the original device, browser, profile and exact address first. Switching to `localhost` or changing the port opens different storage.
 - **Done** hides jobs. An empty screen can mean everything is finished. Avoid resetting to investigate.
-- If site data was cleared but the page still shows jobs, record them before reloading. Capture the **Every show** labels too. On reload a missing key starts an empty list, losing even recurring jobs. Rebuild from any separate records using the [volunteer guide](last-out-volunteers.md).
+- If site data was cleared but the page still shows jobs, record them before reloading. Capture the **Every show** labels too. On reload a missing key starts an empty list, losing even recurring jobs. Rebuild from any separate records using the [volunteer guide](volunteers.md).
 
 ## Where the jobs live
 
