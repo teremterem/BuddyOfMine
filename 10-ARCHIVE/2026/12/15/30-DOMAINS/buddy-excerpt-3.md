@@ -1,0 +1,20 @@
+Source: 30-DOMAINS/buddy.md at f50c3adb81fd6e8b7b48ff7b0bbb66724157f984, lines 5–21
+## Review
+
+- [ ] Review the updated README slogan. [PR #5](https://github.com/teremterem/BuddyOfMine/pull/5), [commit d099a1f](https://github.com/teremterem/BuddyOfMine/pull/5/commits/d099a1fef15049ec74c6515873192d9f12f8f6e5). [28JY8](../../../../../20-PRIORITIES/10-UNPLANNED.md)
+
+- [ ] Review the Obsidian and coding agent workflow in the human guide. [PR #4](https://github.com/teremterem/BuddyOfMine/pull/4), [commit 808c2a6](https://github.com/teremterem/BuddyOfMine/pull/4/commits/808c2a65c41dd4b2b9dca0ba1ef034fa973c86ca). [DVHW5](../../../../../20-PRIORITIES/10-UNPLANNED.md)
+
+- [ ] Review the README introduction, connected development example, agent-led setup guide and updated cleansing steps. [PR #4](https://github.com/teremterem/BuddyOfMine/pull/4), [commit e536a56](https://github.com/teremterem/BuddyOfMine/pull/4/commits/e536a56bf7b1c58b5413c855684456d74be2bc09). [FR8T5](../../../../../20-PRIORITIES/10-UNPLANNED.md)
+
+- [ ] Review the AGENTS.md startup exception, cleansing ritual, clean-start instructions and human guide headings. [PR #3](https://github.com/teremterem/BuddyOfMine/pull/3), [commit 5ab5b1c](https://github.com/teremterem/BuddyOfMine/pull/3/commits/5ab5b1cee0e5c87978f3ec9e865360f826f89999). [JY9DS](../../../../../20-PRIORITIES/10-UNPLANNED.md)
+
+- [ ] Review the README callout, standing PR walkthrough and clean-start guide. [PR #3](https://github.com/teremterem/BuddyOfMine/pull/3), [commit 0931283](https://github.com/teremterem/BuddyOfMine/pull/3/commits/093128375c4a3980f4d0c8f0d900dcd78a87e4b7). [KPKD7](../../../../../20-PRIORITIES/10-UNPLANNED.md)
+
+- [ ] Review Getting to know BuddyOfMine and its introductory link in the root README. [PR #3](https://github.com/teremterem/BuddyOfMine/pull/3), [commit 587a2eb](https://github.com/teremterem/BuddyOfMine/pull/3/commits/587a2eb51e24c0dcfa9ff170bab24e03a5c0f09a). [WB07D](../../../../../20-PRIORITIES/10-UNPLANNED.md)
+
+- [ ] Review the root README’s continuation walkthrough and updated Last Out links. [PR #2](https://github.com/teremterem/BuddyOfMine/pull/2), [commit e8fc590](https://github.com/teremterem/BuddyOfMine/pull/2/commits/e8fc5907810da2a3b644e811900da739ba66688e). [YB9F9](../../../../../20-PRIORITIES/10-UNPLANNED.md)
+
+- [ ] Review the Last Out visitor walkthrough in the root README. [PR #1](https://github.com/teremterem/BuddyOfMine/pull/1), [commit fd724af](https://github.com/teremterem/BuddyOfMine/pull/1/commits/fd724afe88a1918f74d377cff98e79d830a628e3). [C6V43](../../../../../20-PRIORITIES/10-UNPLANNED.md)
+
+- [ ] Review activation of Buddy’s instructions in AGENTS.md. [PR #1](https://github.com/teremterem/BuddyOfMine/pull/1), [commit ed135f2](https://github.com/teremterem/BuddyOfMine/pull/1/commits/ed135f27fa4e1d026f2bd9866fc8a81b7ee3f5f0). [TM23J](../../../../../20-PRIORITIES/10-UNPLANNED.md)
