@@ -2,6 +2,8 @@
 
 ## Review
 
+- [ ] Review the README callout, standing PR walkthrough and clean-start guide. [PR #3](https://github.com/teremterem/BuddyOfMine/pull/3), [commit 0931283](https://github.com/teremterem/BuddyOfMine/pull/3/commits/093128375c4a3980f4d0c8f0d900dcd78a87e4b7). [KPKD7](../20-PRIORITIES/10-UNPLANNED.md)
+
 - [ ] Review Getting to know BuddyOfMine and its introductory link in the root README. [PR #3](https://github.com/teremterem/BuddyOfMine/pull/3), [commit 587a2eb](https://github.com/teremterem/BuddyOfMine/pull/3/commits/587a2eb51e24c0dcfa9ff170bab24e03a5c0f09a). [WB07D](../20-PRIORITIES/10-UNPLANNED.md)
 
 - [ ] Review the root README’s continuation walkthrough and updated Last Out links. [PR #2](https://github.com/teremterem/BuddyOfMine/pull/2), [commit e8fc590](https://github.com/teremterem/BuddyOfMine/pull/2/commits/e8fc5907810da2a3b644e811900da739ba66688e). [YB9F9](../20-PRIORITIES/10-UNPLANNED.md)

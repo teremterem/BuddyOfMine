@@ -4,6 +4,7 @@ New and reopened items wait here until you choose where they belong.
 
 ## 2026-12-15
 
+- [ ] Review the README callout, standing PR walkthrough and clean-start guide. [PR #3](https://github.com/teremterem/BuddyOfMine/pull/3), [commit 0931283](https://github.com/teremterem/BuddyOfMine/pull/3/commits/093128375c4a3980f4d0c8f0d900dcd78a87e4b7). [KPKD7](../30-DOMAINS/buddy.md)
 - [ ] Review Getting to know BuddyOfMine and its introductory link in the root README. [PR #3](https://github.com/teremterem/BuddyOfMine/pull/3), [commit 587a2eb](https://github.com/teremterem/BuddyOfMine/pull/3/commits/587a2eb51e24c0dcfa9ff170bab24e03a5c0f09a). [WB07D](../30-DOMAINS/buddy.md)
 - [ ] Review the root README’s continuation walkthrough and updated Last Out links. [PR #2](https://github.com/teremterem/BuddyOfMine/pull/2), [commit e8fc590](https://github.com/teremterem/BuddyOfMine/pull/2/commits/e8fc5907810da2a3b644e811900da739ba66688e). [YB9F9](../30-DOMAINS/buddy.md)
 - [ ] Keep the Last Out list recoverable if the tablet fails or its browser data is cleared. [AWS5Y](../30-DOMAINS/last-out/project.md)
