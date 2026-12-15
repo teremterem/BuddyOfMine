@@ -1,5 +1,9 @@
 # BuddyOfMine
 
+> ## 👋 New here? [Start with the human guide](docs/start-here.md) 📖
+>
+> See how a conversation becomes a notebook you can return to in a new chat.
+
 ## A week at the Lantern
 
 Follow Jo’s fictional week in the [chat transcript in PR #1](https://github.com/teremterem/BuddyOfMine/pull/1). Each chat turn in the demo produces a commit. A new chat can read the notes to pick up where Jo left off.
