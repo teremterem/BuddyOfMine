@@ -2,9 +2,9 @@
 
 Jo volunteers at the Lantern and is building a shared to-do list for the stage-door tablet. A borrowed suitcase once sat under the prop table all weekend.
 
-As of December 15, 2026, Jo can add items and mark them done.
+Jo can add items and mark them done. Kit tried Last Out on Friday, before Jo changed the repeat label.
 
-- [ ] Try Last Out with Kit, the stage manager, on Friday. [DTJZP](../20-PRIORITIES/10-UNPLANNED.md)
+- [x] Try Last Out with Kit, the stage manager, on Friday. [DTJZP](../20-PRIORITIES/90-CLOSED.md)
 
 ## Copy rule
 
