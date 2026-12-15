@@ -21,3 +21,9 @@
 ## How should new users get an empty notebook?
 
 Ask the agent to [prepare a complete copy on your own remote](../docs/clean-start.md). The owner wants software engineers to see how agents develop connected projects and retain the reasoning behind changes. The owner prefers a one-time agent ritual that removes the example after verifying the copy. The original repository keeps its demonstration. The new notebook keeps the imported Git history.
+
+## What should the README promise engineers?
+
+The owner is considering adding “knowledge” and “priorities” to the [opening slogan](../README.md). Priorities tell readers how Buddy helps them decide what to do next. Knowledge already covers decisions, test results and open questions, so listing all five makes the line harder to scan. My suggested wording keeps the broad promise in the slogan and the concrete examples in the [human guide](../docs/start-here.md).
+
+> Build software with your AI agent in connected repositories. Buddy keeps your project knowledge and priorities ready for your next chat.
