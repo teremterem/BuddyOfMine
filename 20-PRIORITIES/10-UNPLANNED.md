@@ -4,6 +4,7 @@ New and reopened items wait here until you choose where they belong.
 
 ## 2026-12-15
 
+- [ ] Try Last Out with Kit, the stage manager, on Friday. [DTJZP](../30-DOMAINS/last-out.md)
 - [ ] Prepare a one-minute clip of “Weather, mostly” with Len for Mum’s birthday lunch on Sunday. [HP2KZ](../30-DOMAINS/weather-mostly.md)
 - [ ] Borrow a USB audio adapter from Bea, as Jo promised. Aim to have it for Thursday’s session. [PXYTV](../30-DOMAINS/weather-mostly.md)
 - [ ] Keep Thursday evening free for Len. [X690M](../30-DOMAINS/weather-mostly.md)
