@@ -4,6 +4,7 @@ New and reopened items wait here until you choose where they belong.
 
 ## 2026-12-15
 
+- [ ] Keep the Last Out list recoverable if the tablet fails or its browser data is cleared. [AWS5Y](../30-DOMAINS/last-out.md)
 - [ ] Review the Last Out visitor walkthrough in the root README. [PR #1](https://github.com/teremterem/BuddyOfMine/pull/1), [commit fd724af](https://github.com/teremterem/BuddyOfMine/pull/1/commits/fd724afe88a1918f74d377cff98e79d830a628e3). [C6V43](../30-DOMAINS/buddy.md)
 - [ ] Len will bring the speaker to Sunday lunch. [T1KM2](../30-DOMAINS/weather-mostly.md)
 - [ ] Return the USB audio adapter to the library by Monday. [CS9Q2](../30-DOMAINS/weather-mostly.md)

@@ -24,3 +24,9 @@ Jo replaced the symbol with “Every show”. Kit tried it tonight and understoo
 
 - [ ] Add the undo button Kit requested for Last Out. Keep Thursday clear of undo work. [460SA](../20-PRIORITIES/30-important.md)
 - [ ] Print little labels for the props. [VDMMX](../20-PRIORITIES/50-defer-forever.md)
+
+## Handover
+
+Jo is the only person who knows how to start Last Out. The [maintenance handover](last-out-maintenance.md) documents the local setup.
+
+- [ ] Keep the Last Out list recoverable if the tablet fails or its browser data is cleared. [AWS5Y](../20-PRIORITIES/10-UNPLANNED.md)

@@ -15,3 +15,7 @@
 ## How do I use the stage-door tablet?
 
 - [Last Out volunteer guide](last-out-volunteers.md) is a printable sheet for first-time users.
+
+## How do I restart Last Out or investigate a missing list?
+
+- [Maintenance handover](last-out-maintenance.md) covers startup, browser storage and recovery limits.
