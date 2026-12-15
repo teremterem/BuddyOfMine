@@ -1,6 +1,6 @@
 # BuddyOfMine
 
-> **[New here? Start with the human guide to BuddyOfMine](docs/start-here.md)**
+> ## 👋 New here? [Start with the human guide](docs/start-here.md) 📖
 >
 > See how a conversation becomes a notebook you can return to in a new chat.
 

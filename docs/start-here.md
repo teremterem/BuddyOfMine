@@ -28,12 +28,22 @@ You can mix subjects in the same conversation. Jo also borrowed an adapter to ge
 
 If you prefer to browse, open [Browse domains by question](../30-DOMAINS/README.md). A domain is simply a subject you return to. Its notes tell you where things stand today. The journal preserves how you got there.
 
+## How can I see what Buddy changed?
+
+Open [the standing pull request on GitHub](https://github.com/teremterem/BuddyOfMine/pulls?q=is%3Apr%20is%3Aopen%20head%3Amain%20base%3Acurated). The link finds the current review in this example repository, even when its number changes. In your own repository, open **Pull requests** and look for `main` → `curated`. A draft is normal.
+
+Buddy publishes everyday changes to `main`. The standing pull request (PR) collects those changes for review against `curated`, your last checkpoint. Keep it open across conversations.
+
+- **Commits** lets you trace a single update. Open one to see which notes Buddy edited together.
+- **Files changed** shows the combined effect since the checkpoint. This is a good place to check whether Buddy captured what you meant.
+- Leave a comment on a line that needs correcting, then tell Buddy “Resolve comments on the standing PR.”
+
+When you’re happy with the result, say “Merge a checkpoint.” Buddy checks the feedback, merges into `curated`, tags that version and opens the next standing PR. You can read the [checkpoint procedure](../rituals/merge-checkpoint.md) for details.
+
 ## How do I use it for my own notes?
 
-You can explore this example right here on GitHub. To start your own notebook, use a separate repository and follow the [installation guide](installation-guide.md). The repository supplies the instructions and scripts. You bring an AI assistant that can follow [AGENTS.md](../AGENTS.md), edit files and run commands in your checkout.
+You can explore this example right here on GitHub. To start your own notebook, follow [Start a notebook without the demo](clean-start.md). The repository supplies the instructions and scripts. You bring an AI assistant that can follow [AGENTS.md](../AGENTS.md), edit files and run commands in your checkout.
 
 **Check who can read your repository before you share personal details.** With your approval, Buddy records each conversation turn in the journal and pushes all non-ignored changes to the repository’s `main` branch. That includes drafts in `40-BACKSTAGE/`. Buddy normally leaves those drafts unread, but anyone with repository access can read committed copies.
-
-Git keeps earlier versions. You can review changes as they accumulate in a standing pull request, then ask Buddy to “merge a checkpoint” when you’re ready to update the reviewed copy on `curated`.
 
 For a first conversation, try telling Buddy about one loose end. Then open a new chat and ask, “Where did I leave off? Show me the note.”
