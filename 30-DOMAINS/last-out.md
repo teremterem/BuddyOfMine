@@ -12,9 +12,12 @@ When Jo showed Kit the reset button, Kit asked, “If I tick ‘return the red s
 
 In the December 15 test, Jo marked “sweep stage” as “every show” and left “return suitcase” as a one-off. After Jo checked off both, Saturday’s list contained only “sweep stage”, unchecked.
 
-Jo and Kit confirmed that “Pack red suitcase” is marked “every show”, so its appearance on Saturday was expected. “Return red suitcase to shop” was a separate row, unchecked on Friday and absent on Saturday.
+Jo and Kit confirmed that “Pack red suitcase” is marked “every show”, so its appearance on Saturday was expected. “Return red suitcase to shop” was a separate row, unchecked on Friday and absent on Saturday. Kit later sent Jo a photo of the shop receipt.
 
-- [ ] Clarify the Last Out repeat label. Kit says the symbol looks like undo. [5EH7X](../20-PRIORITIES/20-DO-TODAY.md)
+Jo replaced the symbol with “Every show”. Kit hasn’t tried this version yet.
+
+- [ ] After the next show, ask Kit whether “Every show” makes it clear which jobs repeat. [A6T7Q](../20-PRIORITIES/10-UNPLANNED.md)
+- [x] Clarify the Last Out repeat label. Kit says the symbol looks like undo. [5EH7X](../20-PRIORITIES/90-CLOSED.md)
 - [x] Apply the Last Out copy rule. Copy only jobs marked “every show” into tomorrow and start each copy unchecked. [P729G](../20-PRIORITIES/90-CLOSED.md)
 
 ## Other ideas
