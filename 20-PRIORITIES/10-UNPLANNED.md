@@ -4,6 +4,7 @@ New and reopened items wait here until you choose where they belong.
 
 ## 2026-12-15
 
+- [ ] Apply the Last Out copy rule. Copy only jobs marked “every show” into tomorrow and start each copy unchecked. [P729G](../30-DOMAINS/last-out.md)
 - [ ] Len will bring the speaker to Sunday lunch. [T1KM2](../30-DOMAINS/weather-mostly.md)
 - [ ] Return the USB audio adapter to the library by Monday. [CS9Q2](../30-DOMAINS/weather-mostly.md)
 - [ ] Try Last Out with Kit, the stage manager, on Friday. [DTJZP](../30-DOMAINS/last-out.md)
