@@ -14,6 +14,4 @@
 
 ## How should new users get an empty notebook?
 
-The [manual setup](../docs/clean-start.md) works today. For repeat use, I recommend a small exporter that builds a new folder from an explicit list of Buddy files, writes blank indexes and an empty connection registry, then checks links and verifies zero items. It should refuse a nonempty destination and leave the source untouched. A downloadable starter archive could come from the same exporter so readers would need no cleanup commands.
-
-A deletion script would have to distinguish examples from personal notes, including entries mixed into the same journal or priority list. Deleting files also leaves earlier commits in the history. A separately maintained template avoids cleanup but can drift from the working repository. The exporter is a proposal.
+Start with [a complete copy on your own remote](../docs/clean-start.md). The owner prefers a one-time agent ritual that removes the example after verifying the copy. The original repository keeps its demonstration. The new notebook keeps the imported Git history.

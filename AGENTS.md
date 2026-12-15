@@ -1,5 +1,7 @@
 # Working in BuddyOfMine
 
+**Before any startup.** Only an explicit request to run the cleansing ritual, or a reply continuing that request, enters [one-time cleansing](rituals/cleanse.md). It replaces the entire ordinary turn, including connected pulls, Capture, archive, review and refresh, even on refusal. Questions about cleansing and requests to edit the ritual are ordinary turns. Never infer cleansing from “start fresh”.
+
 All repository workflow instructions below apply only to BuddyOfMine. This includes the rules for main, worktrees, local edits, commits, publication and recovery.
 
 For [connected repositories](repositories.toml), [startup](scripts/README.md) runs plain `git pull` then `git status` in each configured checkout every turn. The registry starts empty. Report the regular Buddy checkout’s pull outcome and local state separately from the detached worktree. Flag failed pulls and invalid checkouts with practical recovery options. Summarize routine results unless the user prefers a list by repository. A missing optional checkout is expected across computers. Local changes alone require no action in connected repositories. Follow each repository’s own instructions.
