@@ -11,3 +11,7 @@
 ## What are Len and Jo preparing for Mum’s birthday?
 
 - [Weather, mostly](weather-mostly.md) covers the pirate forecast for Sunday lunch and the library adapter.
+
+## How do I use the stage-door tablet?
+
+- [Last Out volunteer guide](last-out-volunteers.md) is a printable sheet for first-time users.

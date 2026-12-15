@@ -4,6 +4,7 @@ Completed items and items you explicitly let go of are grouped here by the day t
 
 ## 2026-12-15
 
+- [x] After the next show, ask Kit whether “Every show” makes it clear which jobs repeat. [A6T7Q](../30-DOMAINS/last-out.md)
 - [x] Try Last Out with Kit, the stage manager, on Friday. [DTJZP](../30-DOMAINS/last-out.md)
 - [x] Get the one-minute pirate forecast clip onto Jo’s phone before Mum’s birthday lunch on Sunday. [HP2KZ](../30-DOMAINS/weather-mostly.md)
 - [x] Clarify the Last Out repeat label. Kit says the symbol looks like undo. [5EH7X](../30-DOMAINS/last-out.md)

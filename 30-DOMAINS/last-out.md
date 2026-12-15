@@ -2,7 +2,7 @@
 
 Jo volunteers at the Lantern and is building a shared to-do list for the stage-door tablet. A borrowed suitcase once sat under the prop table all weekend.
 
-Jo can add items and mark them done. Kit tried Last Out on Friday, before Jo changed the repeat label.
+The Lantern is keeping Last Out for the next production. Kit asked for a [printable volunteer guide](last-out-volunteers.md) to put beside the tablet.
 
 - [x] Try Last Out with Kit, the stage manager, on Friday. [DTJZP](../20-PRIORITIES/90-CLOSED.md)
 
@@ -14,9 +14,9 @@ In the December 15 test, Jo marked “sweep stage” as “every show” and lef
 
 Jo and Kit confirmed that “Pack red suitcase” is marked “every show”, so its appearance on Saturday was expected. “Return red suitcase to shop” was a separate row, unchecked on Friday and absent on Saturday. Kit later sent Jo a photo of the shop receipt.
 
-Jo replaced the symbol with “Every show”. Kit hasn’t tried this version yet.
+Jo replaced the symbol with “Every show”. Kit tried it tonight and understood it immediately.
 
-- [ ] After the next show, ask Kit whether “Every show” makes it clear which jobs repeat. [A6T7Q](../20-PRIORITIES/10-UNPLANNED.md)
+- [x] After the next show, ask Kit whether “Every show” makes it clear which jobs repeat. [A6T7Q](../20-PRIORITIES/90-CLOSED.md)
 - [x] Clarify the Last Out repeat label. Kit says the symbol looks like undo. [5EH7X](../20-PRIORITIES/90-CLOSED.md)
 - [x] Apply the Last Out copy rule. Copy only jobs marked “every show” into tomorrow and start each copy unchecked. [P729G](../20-PRIORITIES/90-CLOSED.md)
 
