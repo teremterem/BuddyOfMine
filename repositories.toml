@@ -1,0 +1,9 @@
+# Optional checkouts to pull and report at the start of each turn.
+# Leave this file commented out to work with Buddy alone.
+# Paths are relative to the regular Buddy checkout. Git uses each checkout's
+# own upstream. The remote and description are for readers.
+#
+# [last-out]
+# path = "../last-out"
+# remote = "https://github.com/example/last-out.git"
+# description = "Shared checklist for a volunteer theatre crew."

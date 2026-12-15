@@ -1,0 +1,17 @@
+[project]
+name = "buddyofmine"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.7",
+]
+
+[tool.ruff]
+include = ["*.py"]
+extend-exclude = ["40-BACKSTAGE", "10-ARCHIVE", ".agents", "references"]
+force-exclude = true

@@ -1,0 +1,11 @@
+{
+  "name": "buddy-of-mine",
+  "private": true,
+  "devDependencies": {
+    "prettier": "3.10.2",
+    "squinch": "0.26.1"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
