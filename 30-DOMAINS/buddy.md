@@ -2,6 +2,8 @@
 
 ## Review
 
+- [ ] Review the AGENTS.md startup exception, cleansing ritual, clean-start instructions and human guide headings. [PR #3](https://github.com/teremterem/BuddyOfMine/pull/3), [commit 5ab5b1c](https://github.com/teremterem/BuddyOfMine/pull/3/commits/5ab5b1cee0e5c87978f3ec9e865360f826f89999). [JY9DS](../20-PRIORITIES/10-UNPLANNED.md)
+
 - [ ] Review the README callout, standing PR walkthrough and clean-start guide. [PR #3](https://github.com/teremterem/BuddyOfMine/pull/3), [commit 0931283](https://github.com/teremterem/BuddyOfMine/pull/3/commits/093128375c4a3980f4d0c8f0d900dcd78a87e4b7). [KPKD7](../20-PRIORITIES/10-UNPLANNED.md)
 
 - [ ] Review Getting to know BuddyOfMine and its introductory link in the root README. [PR #3](https://github.com/teremterem/BuddyOfMine/pull/3), [commit 587a2eb](https://github.com/teremterem/BuddyOfMine/pull/3/commits/587a2eb51e24c0dcfa9ff170bab24e03a5c0f09a). [WB07D](../20-PRIORITIES/10-UNPLANNED.md)
