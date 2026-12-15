@@ -1,5 +1,15 @@
 # BuddyOfMine
 
+## A week at the Lantern
+
+Follow Jo’s fictional week in the [chat transcript in PR #1](https://github.com/teremterem/BuddyOfMine/pull/1). Each chat turn in the demo produces a commit. A new chat can read the notes to pick up where Jo left off.
+
+1. In [Last Out](30-DOMAINS/last-out.md), Kit spots a problem. Packing the red suitcase repeats every show. Returning it to the shop happens once.
+2. Follow the copy rule ([P729G](20-PRIORITIES/90-CLOSED.md)) through the [December 15 journal](journal/2026/12/15.md). Jo closes it after a test, reopens it when the suitcase reappears, then closes it once Kit confirms which job repeated.
+3. Find [A6T7Q in Unplanned](20-PRIORITIES/10-UNPLANNED.md) to see what Jo still wants to ask Kit. [Weather, mostly](30-DOMAINS/weather-mostly.md) follows the family story behind Sunday’s birthday clip.
+
+The local demo checkout at `../last-out` is optional.
+
 ## Where did I leave off?
 
 [Browse all domains by question](30-DOMAINS/README.md). Choose the closest question, then follow the descriptions in each folder to the note about your subject.
