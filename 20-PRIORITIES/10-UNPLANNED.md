@@ -4,6 +4,7 @@ New and reopened items wait here until you choose where they belong.
 
 ## 2026-12-15
 
+- [ ] Review the updated README slogan. [PR #5](https://github.com/teremterem/BuddyOfMine/pull/5), [commit d099a1f](https://github.com/teremterem/BuddyOfMine/pull/5/commits/d099a1fef15049ec74c6515873192d9f12f8f6e5). [28JY8](../30-DOMAINS/buddy.md)
 - [ ] Review the Obsidian and coding agent workflow in the human guide. [PR #4](https://github.com/teremterem/BuddyOfMine/pull/4), [commit 808c2a6](https://github.com/teremterem/BuddyOfMine/pull/4/commits/808c2a65c41dd4b2b9dca0ba1ef034fa973c86ca). [DVHW5](../30-DOMAINS/buddy.md)
 - [ ] Review the README introduction, connected development example, agent-led setup guide and updated cleansing steps. [PR #4](https://github.com/teremterem/BuddyOfMine/pull/4), [commit e536a56](https://github.com/teremterem/BuddyOfMine/pull/4/commits/e536a56bf7b1c58b5413c855684456d74be2bc09). [FR8T5](../30-DOMAINS/buddy.md)
 - [ ] Review the AGENTS.md startup exception, cleansing ritual, clean-start instructions and human guide headings. [PR #3](https://github.com/teremterem/BuddyOfMine/pull/3), [commit 5ab5b1c](https://github.com/teremterem/BuddyOfMine/pull/3/commits/5ab5b1cee0e5c87978f3ec9e865360f826f89999). [JY9DS](../30-DOMAINS/buddy.md)
