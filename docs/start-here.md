@@ -1,12 +1,24 @@
 # Getting to know BuddyOfMine
 
-BuddyOfMine is a personal notebook you maintain by talking to an AI assistant. Tell Buddy what happened, what matters and what you’re still unsure about. It keeps the details in linked Markdown files, so you can pick up the thread in a new chat or read the notes yourself in Obsidian or on GitHub.
+BuddyOfMine is a Git notebook for software engineers working with AI agents. Your agent develops and tests code in connected repositories. As you work, Buddy records decisions, test results and open questions in linked Markdown notes. A new chat can pick up where you left off.
 
-**[🧹 Ready to start your own notebook?](clean-start.md)**
+## 🚀 How do I use Buddy for my own projects?
+
+**🧹 [Ask your agent to set up a private notebook without the demo](clean-start.md).** Choose an empty private GitHub repository. Your agent can copy Buddy, show you what it will remove and clean your copy after you confirm.
+
+Open your notebook with an agent that follows [AGENTS.md](../AGENTS.md), can run commands and has access to your project checkout. Try asking it to connect a project and fix a bug in the same conversation.
+
+> Connect my checkout at `../billing`. When a payment times out, a retry sometimes creates a second invoice. Reproduce it with a failing test, fix it and run the suite. Record why the fix works and what we still need to check.
+
+Buddy lists the checkout in [repositories.toml](../repositories.toml). At the start of each subsequent turn it pulls the project and checks its Git status. Code changes follow the project’s own instructions and permissions. The notebook has its own Git history.
+
+In a new chat, ask “Which retries does the test cover? Show me the note before we change the timeout.” You can also read the [project notes](../30-DOMAINS/README.md) yourself in Obsidian or on GitHub. Ask Buddy to track a loose end as an **item** and its priority entry will link back to the note.
+
+🔒 **Check who can read your repository before you share personal details.** With your approval, Buddy records each conversation turn in the journal and pushes all non-ignored changes to the repository’s `main` branch. That includes drafts in `40-BACKSTAGE/`. Buddy normally leaves those drafts unread, but anyone with repository access can read committed copies.
 
 ## 🧳 “Didn’t we already fix this?”
 
-Jo volunteers at the Lantern theatre. They’re building Last Out, a checklist for whoever locks up after a show. Some jobs repeat every night. Returning a borrowed suitcase to the shop should happen exactly once.
+Follow [Jo’s two productions](../30-DOMAINS/last-out/walkthrough.md) to see how the notes grow alongside the code. Jo volunteers at the Lantern theatre. They’re building Last Out, a checklist for whoever locks up after a show. Some jobs repeat every night. Returning a borrowed suitcase to the shop should happen exactly once.
 
 Jo tests the checklist. It works. Then Kit, the stage manager, spots the red suitcase on Saturday’s list. There are twenty minutes until doors open.
 
@@ -41,11 +53,3 @@ Buddy publishes everyday changes to `main`. The standing pull request (PR) colle
 - Leave a comment on a line that needs correcting, then tell Buddy “Resolve comments on the standing PR.”
 
 When you’re happy with the result, say “Merge a checkpoint.” Buddy checks the feedback, merges into `curated`, tags that version and opens the next standing PR. You can read the [checkpoint procedure](../rituals/merge-checkpoint.md) for details.
-
-## 🚀 How do I use it for my own notes?
-
-You can explore this example right here on GitHub. To start your own notebook, follow [Start a notebook without the demo](clean-start.md). The repository supplies the instructions and scripts. You bring an AI assistant that can follow [AGENTS.md](../AGENTS.md), edit files and run commands in your checkout.
-
-🔒 **Check who can read your repository before you share personal details.** With your approval, Buddy records each conversation turn in the journal and pushes all non-ignored changes to the repository’s `main` branch. That includes drafts in `40-BACKSTAGE/`. Buddy normally leaves those drafts unread, but anyone with repository access can read committed copies.
-
-For a first conversation, try telling Buddy about one loose end. Then open a new chat and ask, “Where did I leave off? Show me the note.”
