@@ -27,8 +27,8 @@ printf '# Browse domains by question\n' > 30-DOMAINS/README.md
 Perform these exact edits. Stop on missing or ambiguous anchors.
 
 - In `repositories.toml`, remove the active `[last-out]` table and the commented example. Leave just `# Optional connected checkouts. Leave empty to work with Buddy alone.`
-- In the root README remove the two demo sections from “A week at the Lantern” up to, excluding, “Where did I leave off?”. Keep the human link.
-- In `docs/start-here.md`, keep the title and introduction. Replace everything from the broom link up to the magnifying-glass heading with a conversation example such as “Remember to return my library book on Friday.” Explain that the new item links to its subject note. Link to [the domain index](../30-DOMAINS/README.md) using a path relative to the guide. Replace the first paragraph of the PR section with instructions to request a draft from main into curated after the first published note and find it under Pull requests. Remove the first paragraph of the rocket section. Keep the privacy guidance.
+- Keep the root README intact. The walkthrough disappears with the imported domains.
+- In `docs/start-here.md`, remove only the broom paragraph under 🚀, then remove everything from the 🧳 heading up to, excluding, the 🔎 heading. Replace the first paragraph under 🔎 with “After your first notebook change reaches `main`, ask Buddy to open a standing draft pull request from `main` into `curated`. Find it under **Pull requests** on GitHub.” Keep the project example, domain link and privacy guidance.
 - In `docs/squinch.md` replace `theatre/last-out/checklist.squinch` with `project/overview.squinch`.
 - Replace the entire “Before any startup” paragraph in `AGENTS.md` with “If asked to run the cleansing ritual again, stop before startup. This notebook has already been initialized. Never repeat the removal. Treat commits before initialization as imported examples, never as the owner’s memories.” Delete `docs/clean-start.md` and this ritual from the candidate only. Keep these instructions available in the current conversation through verification.
 

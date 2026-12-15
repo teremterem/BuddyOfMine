@@ -2,7 +2,7 @@
 
 ## Where do I start with Last Out at the Lantern?
 
-- [Last Out](last-out/README.md) links to the project, volunteer guide and maintenance handover.
+- [Last Out](last-out/README.md) links to Jo’s walkthrough, project notes, volunteer guide and maintenance handover.
 
 ## Which Buddy changes need review?
 
