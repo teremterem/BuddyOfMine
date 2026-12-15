@@ -6,7 +6,15 @@ BuddyOfMine is a Git notebook for software engineers working with AI agents. You
 
 **🧹 [Ask your agent to set up a private notebook without the demo](clean-start.md).** Choose an empty private GitHub repository. Your agent can copy Buddy, show you what it will remove and clean your copy after you confirm.
 
-Open your notebook with an agent that follows [AGENTS.md](../AGENTS.md), can run commands and has access to your project checkout. Try asking it to connect a project and fix a bug in the same conversation.
+### 🛠️ Open the same folder in Obsidian and your coding agent
+
+1. **In Obsidian**, open your notebook’s root folder as a vault. Start at [Home](../README.md) and follow the links to your project notes. You can search, read and edit the Markdown files directly.
+2. **In a coding agent such as Codex or Claude Code**, open that same folder as your workspace. Ask the agent to read and follow [AGENTS.md](../AGENTS.md) before it starts. Give it permission to run commands and access the separate checkout where your code lives.
+3. **Work across both tools.** Ask the agent to develop and test a change in the project. Open the resulting note in Obsidian to check the reasoning. If you edit it yourself, save it and tell the agent “Pick up my local changes.”
+
+### 🧪 Try it on a bug
+
+Suppose your billing service lives beside the notebook. Ask your agent to connect it and investigate a customer report.
 
 > Connect my checkout at `../billing`. When a payment times out, a retry sometimes creates a second invoice. Reproduce it with a failing test, fix it and run the suite. Record why the fix works and what we still need to check.
 
