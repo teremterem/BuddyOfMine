@@ -134,6 +134,19 @@ class CheckpointTest(unittest.TestCase):
     def run_finish(self):
         finish.complete(1, "test", checkpoint.inspect)
 
+    def test_manual_summary_is_not_a_checkpoint_record(self):
+        marker = f"Merged checkpoint [PR #1]({self.pr['url']})"
+        summary = Path("journal/manual-changes/2026/12/17/example.md")
+        summary.parent.mkdir(parents=True)
+        summary.write_text(marker)
+        self.commit("summary only")
+        self.assertFalse(finish.recorded(marker))
+        entry = Path("journal/2026/12/17.md")
+        entry.parent.mkdir(parents=True)
+        entry.write_text(marker)
+        self.commit("journal entry")
+        self.assertTrue(finish.recorded(marker))
+
     def test_lost_creation_response_and_completed_retry(self):
         with self.assertRaisesRegex(SystemExit, "Lost response"):
             self.run_finish()

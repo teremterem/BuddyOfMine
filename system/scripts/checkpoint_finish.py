@@ -86,7 +86,17 @@ def recorded(marker):
     duplicate journal entry.
     """
     result = subprocess.run(
-        ["git", "grep", "-q", "-F", marker, "HEAD", "--", "journal/"],
+        [
+            "git",
+            "grep",
+            "-q",
+            "-F",
+            marker,
+            "HEAD",
+            "--",
+            "journal/",
+            ":(exclude)journal/manual-changes/**",
+        ],
         capture_output=True,
         check=False,
     )
