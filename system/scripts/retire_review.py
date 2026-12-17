@@ -35,7 +35,7 @@ def identify(sha, notes):
     """
     require(
         subprocess.run(
-            ["git", "diff", "--quiet", sha + "^", sha, "--", "40-BACKSTAGE/"],
+            ["git", "diff", "--quiet", sha + "^", sha, "--", "backstage/"],
             capture_output=True,
             check=False,
         ).returncode
@@ -50,7 +50,7 @@ def identify(sha, notes):
         sha,
         "--",
         ".",
-        ":(exclude)40-BACKSTAGE/**",
+        ":(exclude)backstage/**",
     ).split(b"\0")
     require(paths[-1] == b"" and len(paths) > 1)
     prior = notes.copy()
@@ -143,9 +143,9 @@ def retire(sha):
     stamp = notebook_time(
         datetime.fromtimestamp(int(git("show", "-s", "--format=%ct", sha)), UTC)
     )
-    summary = safe(Path(f"manual-changes/{stamp:%Y/%m/%d}/{sha}.md"))
+    summary = safe(Path(f"journal/manual-changes/{stamp:%Y/%m/%d}/{sha}.md"))
     require(not summary.exists())
-    root = Path("10-ARCHIVE") / notebook_time().strftime("%Y/%m/%d")
+    root = Path("archive") / notebook_time().strftime("%Y/%m/%d")
     archive = {}
     summaries = []
     affected = set()

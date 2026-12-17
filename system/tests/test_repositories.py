@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.repositories import prepare, status_summary
+from system.scripts.repositories import prepare, status_summary
 
 
 class RegisteredCheckoutsTest(unittest.TestCase):
@@ -18,7 +18,8 @@ class RegisteredCheckoutsTest(unittest.TestCase):
         self.git(self.root, "init", "-b", "main", str(self.source))
         self.commit(self.source)
         self.git(self.root, "clone", str(self.source), str(self.clone))
-        (self.root / "repositories.toml").write_text(
+        (self.root / "system").mkdir()
+        (self.root / "system/repositories.toml").write_text(
             f'[personal]\npath="not-here"\nremote="{self.source.as_posix()}"\n'
             'description="Personal notes"\n'
         )
@@ -54,7 +55,7 @@ class RegisteredCheckoutsTest(unittest.TestCase):
         self.assertIn(message, out.getvalue())
 
     def test_startup_pulls_available_checkout_after_missing_one(self):
-        config = self.root / "repositories.toml"
+        config = self.root / "system/repositories.toml"
         second = (
             config.read_text()
             .replace("[personal]", "[second]")

@@ -221,11 +221,11 @@ class CheckpointTest(unittest.TestCase):
         git("push", "origin", "main")
         with self.assertRaisesRegex(SystemExit, "ordinary manual-change"):
             retire_review.retire(git("rev-parse", "HEAD"))
-        self.assertFalse(Path("10-ARCHIVE").exists())
+        self.assertFalse(Path("archive").exists())
 
     def test_review(self):
         items = retire_review.items
-        domain = Path("30-DOMAINS/tools/reviews/example.md")
+        domain = Path("domains/tools/reviews/example.md")
         domain.parent.mkdir(parents=True)
         index = items.UNPLANNED
         index.parent.mkdir()
@@ -273,12 +273,12 @@ class CheckpointTest(unittest.TestCase):
         git("push", "origin", "main")
         sha = git("rev-parse", "HEAD")
         retire_review.retire(sha)
-        files = list(Path("10-ARCHIVE").rglob("*.md"))
+        files = list(Path("archive").rglob("*.md"))
         self.assertEqual(len(files), 2)
         for src, target in [files, files[::-1]]:
             self.assertIn(items.item_link("ABCDE", src, target), src.read_text())
         self.assertNotIn("ABCDE", domain.read_text() + index.read_text())
-        (summary,) = Path("manual-changes").rglob("*.md")
+        (summary,) = Path("journal/manual-changes").rglob("*.md")
         self.assertIn(f"[Preservation commit {sha[:7]}]", summary.read_text())
 
 

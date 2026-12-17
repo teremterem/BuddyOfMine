@@ -9,8 +9,8 @@ from pathlib import Path
 
 import buddy_tools
 
-PUBLIC = ["--", ".", ":(exclude)40-BACKSTAGE/**", ":(exclude,glob)**/references/**"]
-MAINTAINED = [*PUBLIC, ":(exclude)10-ARCHIVE/**", ":(exclude).agents/**"]
+PUBLIC = ["--", ".", ":(exclude)backstage/**", ":(exclude,glob)**/references/**"]
+MAINTAINED = [*PUBLIC, ":(exclude)archive/**", ":(exclude).agents/**"]
 SCRIPTS = Path(__file__).resolve().parent
 
 

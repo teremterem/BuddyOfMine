@@ -3,7 +3,7 @@
 The pre-commit hook runs this helper so validation uses the Git index (the
 content actually being committed), not working-tree edits that may be unstaged.
 It copies staged regular public files into a temporary directory and runs the
-staged scripts/check-links.py there. The snapshot includes unchanged tracked
+staged system/scripts/check-links.py there. The snapshot includes unchanged tracked
 files so relative links can be checked against their staged destinations.
 Staged .gitkeep files preserve public directories without copying the markers.
 
@@ -66,7 +66,7 @@ def main():
             "-z",
             "--",
             ".",
-            ":(exclude)40-BACKSTAGE/**",
+            ":(exclude)backstage/**",
             ":(exclude).*",
             ":(exclude,glob)**/.*/**",
         ]
@@ -87,7 +87,7 @@ def main():
                 mode, object_id, stage = metadata.split()
                 relative = Path(raw_path.decode("utf-8"))
                 if any(
-                    part == "40-BACKSTAGE" or part.startswith(".")
+                    part == "backstage" or part.startswith(".")
                     for part in relative.parent.parts
                 ):
                     continue
@@ -105,7 +105,7 @@ def main():
             batch.stdin.close()
         if batch.returncode:
             return 1
-        checker = snapshot / "scripts/check-links.py"
+        checker = snapshot / "system/scripts/check-links.py"
         if not checker.is_file():
             print("The staged public link checker is missing.", file=sys.stderr)
             return 1

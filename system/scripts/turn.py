@@ -73,7 +73,12 @@ def start(args):
     prepare_connected(root)
     buddy_tools.prepare()
     after = head()
-    paths = ("AGENTS.md", "rituals", "docs/structure.md", "docs/item-workflow.md")
+    paths = (
+        "AGENTS.md",
+        "system/rituals",
+        "docs/structure.md",
+        "docs/item-workflow.md",
+    )
     instructions = git(
         "diff",
         "--name-only",
@@ -91,9 +96,9 @@ def start(args):
     print(f"{state}. HEAD {after}")
     model = shlex.quote(getattr(args, "model", None) or "<actual model>")
     print(
-        "Follow rituals/capture.md. Even a read-only question needs a journal entry. "
+        "Follow system/rituals/capture.md. Even a read-only question needs a journal entry. "
         "Finish once per ordinary turn in the chat worktree with the entry on stdin:\n"
-        f"uv run python scripts/turn.py finish --head {after} "
+        f"uv run python system/scripts/turn.py finish --head {after} "
         f'--model {model} --subject "<commit subject>"'
     )
 
@@ -149,7 +154,9 @@ def validate_preservation(start_head, commit):
         )
     timestamp = int(git("show", "-s", "--format=%ct", commit))
     day = notebook_time(datetime.fromtimestamp(timestamp, UTC))
-    print(f"Summary path: manual-changes/{day:%Y/%m/%d}/{commit}.md", flush=True)
+    print(
+        f"Summary path: journal/manual-changes/{day:%Y/%m/%d}/{commit}.md", flush=True
+    )
 
 
 def advance(args):
@@ -317,7 +324,9 @@ def commit_turn(message):
     Propagate failures so the saved finish remains available for a retry.
     """
     with timed("Item sync"):
-        subprocess.run(["uv", "run", "python", "scripts/items.py", "sync"], check=True)
+        subprocess.run(
+            ["uv", "run", "python", "system/scripts/items.py", "sync"], check=True
+        )
     git("add", "--all")
     # The hook reports validation findings. Quiet commit suppresses changed paths.
     with timed("Commit including hook"):

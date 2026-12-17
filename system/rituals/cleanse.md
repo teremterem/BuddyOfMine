@@ -1,6 +1,6 @@
 # Cleanse a fresh copy once
 
-This procedure takes precedence over ordinary turn instructions until it ends. Only the explicit first-use request in [AGENTS.md](../AGENTS.md) triggers this exception. Follow it through confirmation and recovery. Do not run turn helpers, pull connected repositories, create a journal or review item, or archive the imported examples. Never run the cleanup on the source, on a working notebook or as part of another request.
+This procedure takes precedence over ordinary turn instructions until it ends. Only the explicit first-use request in [AGENTS.md](../../AGENTS.md) triggers this exception. Follow it through confirmation and recovery. Do not run turn helpers, pull connected repositories, create a journal or review item, or archive the imported examples. Never run the cleanup on the source, on a working notebook or as part of another request.
 
 ## 1. Prove the destination before writing
 
@@ -13,20 +13,20 @@ Use read-only checks with GitHub CLI pinned to github.com. Stop on missing evide
 
 ## 2. Prepare an isolated candidate
 
-Repeat all checks after confirmation against the same SHA and repository ID. Clone only destination main into a new temporary directory with `git clone --single-branch --no-tags --branch main URL NEW_DIRECTORY`. Verify the clone’s origin, clean state and SHA again. Detach at the approved SHA. Work only in this disposable clone. Run `uv run python -c "import sys; sys.path.insert(0, 'scripts'); import buddy_tools; buddy_tools.prepare()"` to configure the normal hook and tools.
+Repeat all checks after confirmation against the same SHA and repository ID. Clone only destination main into a new temporary directory with `git clone --single-branch --no-tags --branch main URL NEW_DIRECTORY`. Verify the clone’s origin, clean state and SHA again. Detach at the approved SHA. Work only in this disposable clone. Run `uv run python -c "import sys; sys.path.insert(0, 'system/scripts'); import buddy_tools; buddy_tools.prepare()"` to configure the normal hook and tools.
 
 Remove only tracked files in these imported areas. The quiet command applies only to this verified clone. Never enumerate backstage content or touch a sibling checkout.
 
 ```sh
-git rm -rq --ignore-unmatch -- 10-ARCHIVE 20-PRIORITIES 30-DOMAINS 40-BACKSTAGE journal manual-changes
-mkdir -p 10-ARCHIVE 20-PRIORITIES 30-DOMAINS journal manual-changes
-touch 10-ARCHIVE/.gitkeep 20-PRIORITIES/.gitkeep journal/.gitkeep manual-changes/.gitkeep
-printf '# Browse domains by question\n' > 30-DOMAINS/README.md
+git rm -rq --ignore-unmatch -- archive priorities domains backstage journal
+mkdir -p archive priorities domains journal journal/manual-changes
+touch archive/.gitkeep priorities/.gitkeep journal/.gitkeep journal/manual-changes/.gitkeep
+printf '# Browse domains by question\n' > domains/README.md
 ```
 
 Perform these exact edits. Stop on missing or ambiguous anchors.
 
-- In `repositories.toml`, remove the active `[last-out]` table and the commented example. Leave just `# Optional connected checkouts. Leave empty to work with Buddy alone.`
+- In `system/repositories.toml`, remove the active `[last-out]` table and the commented example. Leave just `# Optional connected checkouts. Leave empty to work with Buddy alone.`
 - Keep the root README intact. The walkthrough disappears with the imported domains.
 - In `docs/start-here.md`, remove only the broom paragraph under 🚀, then remove everything from the 🧳 heading up to, excluding, the 🔎 heading. Replace the first paragraph under 🔎 with “After your first notebook change reaches `main`, ask Buddy to open a standing draft pull request from `main` into `curated`. Find it under **Pull requests** on GitHub.” Keep the project example, domain link and privacy guidance.
 - In `docs/squinch.md` replace `theatre/last-out/checklist.squinch` with `project/overview.squinch`.
@@ -34,7 +34,7 @@ Perform these exact edits. Stop on missing or ambiguous anchors.
 
 ## 3. Verify and deliver once
 
-1. Run `git add --all`, `uv run python scripts/check-staged.py` and `git diff --cached --check` excluding backstage. Require zero errors and zero item IDs. Check the staged public path list against step 2, confirm that the registry parses empty and that the home, guides and instructions have no leftover demo links or cleanup triggers. Require success from `git diff --cached --quiet "$(git hash-object -t tree /dev/null)" -- 40-BACKSTAGE` to confirm the index contains no drafts without listing them. Stop on any unexpected change.
+1. Run `git add --all`, `uv run python system/scripts/check-staged.py` and `git diff --cached --check` excluding backstage. Require zero errors and zero item IDs. Check the staged public path list against step 2, confirm that the registry parses empty and that the home, guides and instructions have no leftover demo links or cleanup triggers. Require success from `git diff --cached --quiet "$(git hash-object -t tree /dev/null)" -- backstage` to confirm the index contains no drafts without listing them. Stop on any unexpected change.
 2. Commit through the normal hook with a model-attributed message. Verify the parent is the approved SHA, the checkout is clean and the committed public changes still match the preview. Record the new SHA. Before pushing, recheck the original checkout and all remote preconditions, including the clone’s push URL and destination ID. Push only `git push origin HEAD:refs/heads/main` from the candidate. Never force. Verify destination main equals the candidate SHA.
 3. Create `curated` at that exact SHA using the create-only GitHub endpoint `gh api --method POST repos/OWNER/NAME/git/refs -f ref=refs/heads/curated -f sha=SHA`. Verify both remote refs. In the original checkout recheck the destination and clean original HEAD, fetch origin and fast-forward main only to the verified SHA with `git merge --ff-only SHA`. Verify clean status and both local remote-tracking refs. Report the destination, commit and both branches. Start ordinary use in a new chat. No PR is possible until main advances.
 4. On interruption inspect actual remote refs before any retry. If neither changed, leave the original untouched and retry only after revalidation. If main is already the verified candidate, resume only missing ref creation or local fast-forward after verifying identity, parent and approved result. An existing matching curated ref requires no write. On divergent refs, changed files or uncertain publication stop, report the verified state and preserve the candidate. Never replay deletion or overwrite a ref to recover.

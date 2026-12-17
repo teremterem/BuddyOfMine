@@ -3,7 +3,7 @@ import unittest
 from datetime import UTC, datetime
 from unittest.mock import patch
 
-from scripts import notebook
+from system.scripts import notebook
 
 
 class NotebookTest(unittest.TestCase):

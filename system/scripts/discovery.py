@@ -148,7 +148,7 @@ def matching_passages(removed):
     if not removed:
         return
     for note in public_notes():
-        if note.parts[0] in {"journal", "10-ARCHIVE", "manual-changes", "node_modules"}:
+        if note.parts[0] in {"journal", "archive", "node_modules"}:
             continue
         for number, line in enumerate(note.read_text().splitlines(), 1):
             for source, old_line in removed.get(line.strip(), ()):
@@ -169,7 +169,7 @@ def summary(sha):
     parent = sha + "^"
     stamp = int(git("show", "-s", "--format=%ct", sha))
     day = notebook_time(datetime.fromtimestamp(stamp, UTC))
-    path = Path(f"manual-changes/{day:%Y/%m/%d}/{sha}.md")
+    path = Path(f"journal/manual-changes/{day:%Y/%m/%d}/{sha}.md")
     records = iter(git("diff", "--name-status", "-M", "-z", parent, sha).split(b"\0"))
     lines = [
         f"# Manual changes on {day:%Y-%m-%d}",
@@ -186,8 +186,8 @@ def summary(sha):
         last = Path(os.fsdecode(next(records))) if status.startswith(b"R") else first
         old = None if status == b"A" else first
         new = None if status == b"D" else last
-        private = last.parts[0] == "40-BACKSTAGE"
-        old_private = first.parts[0] == "40-BACKSTAGE"
+        private = last.parts[0] == "backstage"
+        old_private = first.parts[0] == "backstage"
         private_changed |= private or old_private
         if not private:
             lines.append(f"- {status.decode()} `{last}`")

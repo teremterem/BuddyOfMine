@@ -21,9 +21,7 @@ def preserve(revision, source, span):
     creation to protect earlier copies.
     """
     safe(source)
-    if source.parts[0] == "40-BACKSTAGE" or not re.fullmatch(
-        r"[0-9a-f]{7,40}", revision
-    ):
+    if source.parts[0] == "backstage" or not re.fullmatch(r"[0-9a-f]{7,40}", revision):
         raise SystemExit("Select a public repository path and the pre-edit commit SHA.")
     mode = git("ls-tree", "-z", revision, "--", str(source)).split(b" ", 1)[0]
     if mode not in {b"100644", b"100755"}:
@@ -49,7 +47,7 @@ def preserve(revision, source, span):
             + b"".join(lines[first - 1 : last])
         )
     day = notebook_time().strftime("%Y/%m/%d")
-    target = safe(Path("10-ARCHIVE") / day / source)
+    target = safe(Path("archive") / day / source)
     target.parent.mkdir(parents=True, exist_ok=True)
     name = target.stem + ("-excerpt" if span else "")
     for i in range(1, 10000):

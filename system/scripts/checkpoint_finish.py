@@ -103,7 +103,7 @@ def record(subject, body, model):
     subprocess.run(
         [
             sys.executable,
-            "scripts/turn.py",
+            "system/scripts/turn.py",
             "finish",
             "--head",
             turn.head(),
@@ -143,7 +143,13 @@ def recover(number):
                 ):
                     raise SystemExit("Unrelated changes during checkpoint recovery.")
             subprocess.run(
-                [sys.executable, "scripts/turn.py", "resume", "--head", state["head"]],
+                [
+                    sys.executable,
+                    "system/scripts/turn.py",
+                    "resume",
+                    "--head",
+                    state["head"],
+                ],
                 check=True,
             )
 
