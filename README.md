@@ -2,7 +2,7 @@
 
 > ## 👋 New here? [Start with the human guide](docs/start-here.md) 📖
 >
-> Build software with your AI agent in connected repositories. Buddy keeps the decisions, test results and open questions ready for your next chat.
+> Build software with your AI agent in connected repositories. Buddy keeps your project knowledge, decisions and priorities ready for your next chat.
 
 ## Where did I leave off?
 
