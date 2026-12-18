@@ -6,15 +6,15 @@
 
 ## Where did I leave off?
 
-[Browse all domains by question](30-DOMAINS/README.md). Choose the closest question, then follow the descriptions in each folder to the note about your subject.
+[Browse all domains by question](domains/README.md). Choose the closest question, then follow the descriptions in each folder to the note about your subject.
 
-- [Priority lists](20-PRIORITIES/) show what needs attention. Each item’s ID links to the note with its context.
+- [Priority lists](priorities/) show what needs attention. Each item’s ID links to the note with its context.
 - [Journal](journal/) records what we discussed and decided by date.
-- [Manual changes](manual-changes/) summarizes edits Buddy found at the start of a turn.
+- [Manual changes](journal/manual-changes/) summarizes edits Buddy found at the start of a turn.
 
 ## How does Buddy organize material?
 
-- [Find a subject](rituals/find-a-subject.md) explains how Buddy follows related notes and checks a possible match.
+- [Find a subject](system/rituals/find-a-subject.md) explains how Buddy follows related notes and checks a possible match.
 - [Repository structure](docs/structure.md) explains where notes belong and how folder guides connect them.
 - [Item workflow](docs/item-workflow.md) covers capturing, prioritizing, closing and reopening items.
 - [Attention cues and choices](docs/attention-cues.md) explains when Buddy asks for a decision, reports a blocker or gives a warning.
@@ -26,4 +26,4 @@
 - [Install or update Squinch](docs/squinch.md) covers the diagram tool and its agent skill.
 - [Convert WebVTT captions](docs/webvtt.md)
 - [Agent instructions and rituals](AGENTS.md) list the standing rules and which procedure applies to each request.
-- [Scripts guide](scripts/README.md) explains how to run the repository helpers and checks.
+- [Scripts guide](system/scripts/README.md) explains how to run the repository helpers and checks.
