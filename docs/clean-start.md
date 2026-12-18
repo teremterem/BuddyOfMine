@@ -14,7 +14,7 @@ Open the folder your agent verified. Use an agent that follows [AGENTS.md](../AG
 
 > Run the cleansing ritual for YOUR-ACCOUNT/YOUR-NOTEBOOK. Show me the plan before making changes.
 
-Read the [agent’s cleansing ritual](../rituals/cleanse.md) if you want to check the safeguards. Confirm only after checking the destination and removal list. Buddy removes the example notes, priorities, journal, archives, manual change records, tracked backstage material and demo connection. It keeps the tools and guides, resets the domain index and removes the cleansing instructions themselves. The original project and any separate app checkout stay untouched.
+Read the [agent’s cleansing ritual](../system/rituals/cleanse.md) if you want to check the safeguards. Confirm only after checking the destination and removal list. Buddy removes the example notes, priorities, journal, archives, manual change records, tracked backstage material and demo connection. It keeps the tools and guides, resets the domain index and removes the cleansing instructions themselves. The original project and any separate app checkout stay untouched.
 
 The cleanup affects current files. **Git history still contains the imported example and tracked drafts.** Keep the repository private.
 

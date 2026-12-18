@@ -10,9 +10,9 @@ metadata:
 Run one command from the active BuddyOfMine checkout on the original UTF-8 WebVTT file. Cue IDs need no separate cleanup. Use a fresh destination unless replacement was requested.
 
 ```sh
-uv run python scripts/vtt_transcript.py "meeting.vtt" "meeting.md"
-uv run python scripts/vtt_transcript.py "meeting.vtt" "meeting.txt"
-uv run python scripts/vtt_transcript.py "meeting.vtt"
+uv run python system/scripts/vtt_transcript.py "meeting.vtt" "meeting.md"
+uv run python system/scripts/vtt_transcript.py "meeting.vtt" "meeting.txt"
+uv run python system/scripts/vtt_transcript.py "meeting.vtt"
 ```
 
 Only a Markdown output filename ending in `.md` selects bold speaker labels and paragraph spacing. Stdout is plain text even when redirected. For Markdown in chat, use a temporary `.md` file and read the result.
