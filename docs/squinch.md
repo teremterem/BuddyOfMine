@@ -14,7 +14,7 @@ npm exec -- squinch skill .
 Verify the update against an existing diagram.
 
 ```sh
-uv run python system/scripts/buddy_tools.py check 30-DOMAINS/work/tickets/ah-1201/ah-1201-gateway.squinch
+uv run python system/scripts/buddy_tools.py check domains/work/tickets/ah-1201/ah-1201-gateway.squinch
 ```
 
 Commit the updated `package.json`, `package-lock.json`, and `.agents/skills/squinch/` together so other checkouts get the same CLI and skill.

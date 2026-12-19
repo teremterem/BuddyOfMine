@@ -46,7 +46,7 @@ Capture incomplete information immediately. Choose the closest domain using what
 
 ## Folder indexes
 
-When capturing the first maintained subject in a new domains tree, give [Home](../README.md) a single domains link to `30-DOMAINS/README.md`. Link from that guide directly to the subject note. As the tree grows, add a guide to a folder when readers need help choosing among its notes. Small domains can continue to share the top-level guide.
+When capturing the first maintained subject in a new domains tree, give [Home](../README.md) a single domains link to `domains/README.md`. Link from that guide directly to the subject note. As the tree grows, add a guide to a folder when readers need help choosing among its notes. Small domains can continue to share the top-level guide.
 
 Use a short `README.md` where several notes are plausible answers to the same question. Group links by the questions readers bring. Give each destination a one-line description of what it answers, and link directly to the authoritative note. A small folder with clear filenames can use its parent’s guide. Keep the index current when a note is added, moved, renamed or removed. Test a familiar question from Home and check that the link label lets the reader choose the right note.
 
@@ -62,11 +62,11 @@ Except for a routine, clean [activation](../system/rituals/activate.md), record 
 
 Reference archives retain their original research date and are not freshly verified just because they move. Archiving does not imply completion. Git retains earlier versions of changed or deleted notes.
 
-Use the same day folder for [removed public material](../system/rituals/preserve-deleted-material.md) and explicit archives. On an explicit request to [archive specified material](../system/rituals/archive.md), use `10-ARCHIVE/YYYY/MM/DD/` with the local date of archival. Keep the subject path beneath the day folder. When archiving an external reference, keep it under a `references/` folder beneath the repository-root `10-ARCHIVE/` so its source protections continue to apply.
+Use the same day folder for [removed public material](../system/rituals/preserve-deleted-material.md) and explicit archives. On an explicit request to [archive specified material](../system/rituals/archive.md), use `archive/YYYY/MM/DD/` with the local date of archival. Keep the subject path beneath the day folder. When archiving an external reference, keep it under a `references/` folder beneath the repository-root `archive/` so its source protections continue to apply.
 
 ## Backstage
 
-The drafting space is private by default. For a combined consume and reference request, move the named file directly to its visible reference folder before reading. For standalone consumption, read existing references outside backstage (including files in subfolders of `references/`) and already dated backstage material in place. Move other specified files to `40-BACKSTAGE/YYYY/MM/DD/` before reading. A request to look does not itself authorize a move.
+The drafting space is private by default. For a combined consume and reference request, move the named file directly to its visible reference folder before reading. For standalone consumption, read existing references outside backstage (including files in subfolders of `references/`) and already dated backstage material in place. Move other specified files to `backstage/YYYY/MM/DD/` before reading. A request to look does not itself authorize a move.
 
 Invoked PR-comment resolution permits reading only the backstage file directly commented on, only as needed on that occasion. Human-only comments grant no access. Siblings and other drafts stay private. See [consume](../system/rituals/consume.md) and [resolve comments](../system/rituals/resolve-comments.md).
 
