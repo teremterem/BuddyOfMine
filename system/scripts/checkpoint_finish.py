@@ -86,17 +86,7 @@ def recorded(marker):
     duplicate journal entry.
     """
     result = subprocess.run(
-        [
-            "git",
-            "grep",
-            "-q",
-            "-F",
-            marker,
-            "HEAD",
-            "--",
-            "journal/",
-            ":(exclude)journal/manual-changes/**",
-        ],
+        ["git", "grep", "-q", "-F", marker, "HEAD", "--", "journal/"],
         capture_output=True,
         check=False,
     )
@@ -113,7 +103,7 @@ def record(subject, body, model):
     subprocess.run(
         [
             sys.executable,
-            "system/scripts/turn.py",
+            "scripts/turn.py",
             "finish",
             "--head",
             turn.head(),
@@ -153,13 +143,7 @@ def recover(number):
                 ):
                     raise SystemExit("Unrelated changes during checkpoint recovery.")
             subprocess.run(
-                [
-                    sys.executable,
-                    "system/scripts/turn.py",
-                    "resume",
-                    "--head",
-                    state["head"],
-                ],
+                [sys.executable, "scripts/turn.py", "resume", "--head", state["head"]],
                 check=True,
             )
 

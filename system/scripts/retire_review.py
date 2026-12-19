@@ -10,12 +10,12 @@ import sqlite3
 import subprocess
 import sys
 from contextlib import closing
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import items
 from material import rewrite, safe
-from notebook import github_url, notebook_time
 from turn import dirty, git, head
 
 
@@ -35,7 +35,7 @@ def identify(sha, notes):
     """
     require(
         subprocess.run(
-            ["git", "diff", "--quiet", sha + "^", sha, "--", "backstage/"],
+            ["git", "diff", "--quiet", sha + "^", sha, "--", "40-BACKSTAGE/"],
             capture_output=True,
             check=False,
         ).returncode
@@ -50,7 +50,7 @@ def identify(sha, notes):
         sha,
         "--",
         ".",
-        ":(exclude)backstage/**",
+        ":(exclude)40-BACKSTAGE/**",
     ).split(b"\0")
     require(paths[-1] == b"" and len(paths) > 1)
     prior = notes.copy()
@@ -83,10 +83,11 @@ def identify(sha, notes):
     pairs = []
     for key in changed:
         domain = domains[key]
-        folder = Path(os.environ.get("BUDDY_REVIEW_FOLDER", "buddy-of-mine"))
-        require(folder.parts and not folder.is_absolute() and ".." not in folder.parts)
         require(
-            len(domain) == 1 and domain[0].path.is_relative_to(items.DOMAINS / folder)
+            len(domain) == 1
+            and domain[0].path.is_relative_to(
+                "30-DOMAINS/personal-projects/buddy-of-mine"
+            )
         )
         pair = [index[key], domain[0]]
         verify_pair(prior, pair)
@@ -100,14 +101,13 @@ def verify_pair(prior, pair):
     Exclude the final reciprocal item links from comparison and reject indented
     continuations that a single-line excerpt would leave behind.
     """
-    repo = re.escape(github_url())
     labels = []
     for row in pair:
         lines = prior[row.path]
         label = lines[row.number].rpartition(row.link)[0]
         match = re.search(
             r"\[(?:Standing PR|PR #(?P<label_number>[0-9]+))\]"
-            rf"\((?P<url>{repo}/pull/(?P<number>[0-9]+))\), "
+            r"\((?P<url>https://github.com/teremterem/BuddyOfMine/pull/(?P<number>[0-9]+))\), "
             r"\[commit [a-f0-9]{7}\]\((?P=url)/commits/[0-9a-f]{40}\)",
             label,
         )
@@ -140,12 +140,11 @@ def retire(sha):
     notes = items.read_notes()
     pairs = identify(sha, notes)
     original = {p: "".join(lines) if p.exists() else None for p, lines in notes.items()}
-    stamp = notebook_time(
-        datetime.fromtimestamp(int(git("show", "-s", "--format=%ct", sha)), UTC)
-    )
-    summary = safe(Path(f"journal/manual-changes/{stamp:%Y/%m/%d}/{sha}.md"))
+    zone = ZoneInfo("Europe/Kyiv")
+    stamp = datetime.fromtimestamp(int(git("show", "-s", "--format=%ct", sha)), zone)
+    summary = safe(Path(f"manual-changes/{stamp:%Y/%m/%d}/{sha}.md"))
     require(not summary.exists())
-    root = Path("archive") / notebook_time().strftime("%Y/%m/%d")
+    root = Path("10-ARCHIVE") / datetime.now(zone).strftime("%Y/%m/%d")
     archive = {}
     summaries = []
     affected = set()
@@ -185,7 +184,7 @@ def retire(sha):
         )
     items.validate(notes)
     archive[summary] = (
-        f"# Manual changes on {stamp:%Y-%m-%d}\n\n[Preservation commit {sha[:7]}]({github_url()}/commit/{sha})\n\nReconciled the checked reviews and retired both copies of each.\n\n"
+        f"# Manual changes on {stamp:%Y-%m-%d}\n\n[Preservation commit {sha[:7]}](https://github.com/teremterem/BuddyOfMine/commit/{sha})\n\nReconciled the checked reviews and retired both copies of each.\n\n"
         + "\n".join(summaries)
         + "\n"
     )

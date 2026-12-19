@@ -26,10 +26,10 @@ For example, `<v Sam>Ready &amp; waiting</v>` produces different formatting depe
 Run the command for the desired output from the repository root with `uv` installed.
 
 ```sh
-uv run python system/scripts/vtt_remove_ids.py meeting.vtt meeting-clean.vtt
-uv run python system/scripts/vtt_transcript.py meeting.vtt meeting.md
-uv run python system/scripts/vtt_transcript.py meeting.vtt meeting.txt
-uv run python system/scripts/vtt_transcript.py meeting.vtt
+uv run python scripts/vtt_remove_ids.py meeting.vtt meeting-clean.vtt
+uv run python scripts/vtt_transcript.py meeting.vtt meeting.md
+uv run python scripts/vtt_transcript.py meeting.vtt meeting.txt
+uv run python scripts/vtt_transcript.py meeting.vtt
 ```
 
 Both commands require a `WEBVTT` header. Omit the output path for standard output. A supplied path creates or overwrites a file in an existing directory. Both commands reject the input file as the output. Use `--help` or `-h` for usage.

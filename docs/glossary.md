@@ -19,4 +19,4 @@
 | Checkpoint | A saved state on `curated` made by merging the standing PR from `main`. |
 | Review | Your inspection of a change. A commit or checkpoint alone does not establish review. |
 
-[Repository structure](structure.md) · [Item workflow](item-workflow.md) · [Rituals](../system/rituals/)
+[Repository structure](structure.md) · [Item workflow](item-workflow.md) · [Rituals](../rituals/)

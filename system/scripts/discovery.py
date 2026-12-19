@@ -8,12 +8,12 @@ import argparse
 import os
 import re
 import subprocess
-from datetime import UTC, datetime
+from datetime import datetime
 from difflib import SequenceMatcher
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from items import ROOT
-from notebook import github_url, notebook_time
 from turn import git
 
 
@@ -148,7 +148,7 @@ def matching_passages(removed):
     if not removed:
         return
     for note in public_notes():
-        if note.parts[0] in {"journal", "archive", "node_modules"}:
+        if note.parts[0] in {"journal", "10-ARCHIVE", "manual-changes", "node_modules"}:
             continue
         for number, line in enumerate(note.read_text().splitlines(), 1):
             for source, old_line in removed.get(line.strip(), ()):
@@ -168,13 +168,13 @@ def summary(sha):
     sha = git("rev-parse", "--verify", sha + "^{commit}").decode().strip()
     parent = sha + "^"
     stamp = int(git("show", "-s", "--format=%ct", sha))
-    day = notebook_time(datetime.fromtimestamp(stamp, UTC))
-    path = Path(f"journal/manual-changes/{day:%Y/%m/%d}/{sha}.md")
+    day = datetime.fromtimestamp(stamp, ZoneInfo("Europe/Kyiv"))
+    path = Path(f"manual-changes/{day:%Y/%m/%d}/{sha}.md")
     records = iter(git("diff", "--name-status", "-M", "-z", parent, sha).split(b"\0"))
     lines = [
         f"# Manual changes on {day:%Y-%m-%d}",
         "",
-        f"[Preservation commit {sha[:7]}]({github_url()}/commit/{sha})",
+        f"[Preservation commit {sha[:7]}](https://github.com/teremterem/BuddyOfMine/commit/{sha})",
         "",
     ]
     removed = {}
@@ -186,8 +186,8 @@ def summary(sha):
         last = Path(os.fsdecode(next(records))) if status.startswith(b"R") else first
         old = None if status == b"A" else first
         new = None if status == b"D" else last
-        private = last.parts[0] == "backstage"
-        old_private = first.parts[0] == "backstage"
+        private = last.parts[0] == "40-BACKSTAGE"
+        old_private = first.parts[0] == "40-BACKSTAGE"
         private_changed |= private or old_private
         if not private:
             lines.append(f"- {status.decode()} `{last}`")

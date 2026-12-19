@@ -166,7 +166,7 @@ def merge(args):
         subprocess.run(
             [
                 sys.executable,
-                "system/scripts/ritual-reports.py",
+                "scripts/ritual-reports.py",
                 "feedback",
                 "--pr",
                 str(number),

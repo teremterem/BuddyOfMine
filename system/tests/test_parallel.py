@@ -128,7 +128,7 @@ class Chats(unittest.TestCase):
         )
         self.assertNotIn("wait for another chat", self.log.getvalue())
         self.assertIn(
-            "approval to publish the entire batch including backstage authorizes --edits process",
+            "explicit local pickup request authorizes --edits process",
             self.log.getvalue(),
         )
         self.assertNotIn("changed since", self.log.getvalue())
@@ -188,8 +188,8 @@ class Chats(unittest.TestCase):
 
     def prepare_checks(self):
         self.open("a")
-        Path("system/scripts").mkdir(parents=True)
-        Path("system/scripts/check-links.py").write_text("pass\n")
+        Path("scripts").mkdir()
+        Path("scripts/check-links.py").write_text("pass\n")
         self.commit("checker")
         return turn.head()
 
@@ -222,12 +222,12 @@ class Chats(unittest.TestCase):
     def test_staged_and_saved_markdown_use_same_formatter(self):
         base = self.prepare_checks()
         for name in ("package.json", "package-lock.json"):
-            shutil.copyfile(scripts.parent.parent / name, name)
+            shutil.copyfile(scripts.parent / name, name)
         # Use the suite's prepared tools without downloading inside the fixture.
         common = Path(p.git("rev-parse", "--path-format=absolute", "--git-common-dir"))
         cache = common / "buddy/tools"
         cache.mkdir(parents=True)
-        with contextlib.chdir(scripts.parent.parent):
+        with contextlib.chdir(scripts.parent):
             source = prepare_tools(hook=False).parents[1]
         (cache / source.name).symlink_to(source, target_is_directory=True)
         note = Path("a note.md")
@@ -247,10 +247,10 @@ class Chats(unittest.TestCase):
 
     def test_snapshot_validation_after_main_advances(self):
         self.open("a")
-        Path("system/scripts").mkdir(parents=True)
-        Path("system/scripts/check-links.py").write_text(
+        Path("scripts").mkdir()
+        Path("scripts/check-links.py").write_text(
             "from pathlib import Path\n"
-            "assert (Path(__file__).parents[2] / 'shared').read_text() == 'before\\n'\n"
+            "assert (Path(__file__).parent.parent / 'shared').read_text() == 'before\\n'\n"
         )
         self.commit("checker")
         base = turn.head()
@@ -446,7 +446,7 @@ class Chats(unittest.TestCase):
             output = self.log.getvalue()
             self.assertIn("read-only question needs a journal entry", output)
             self.assertIn(
-                f"uv run python system/scripts/turn.py finish --head {turn.head()} "
+                f"uv run python scripts/turn.py finish --head {turn.head()} "
                 "--model 'test model' --subject ",
                 output,
             )

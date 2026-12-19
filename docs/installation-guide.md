@@ -2,17 +2,6 @@
 
 Use this guide for a fresh install or when a Buddy command fails. For a repair, use only the relevant section and retry the failed step. Skip routine checks.
 
-## Choose your notebook settings
-
-Use a separate repository for your own notes. Check who can read its remote before enabling automatic publication. Buddy’s finish command records the conversation, stages all non-ignored changes and pushes to `main`. **Backstage limits what the agent reads. Anyone with repository access can read committed drafts.** Keep material you never want published outside the checkout.
-
-Tell Buddy whether it may publish routine turns automatically or should ask each time. Publishing pre-existing local edits and submitting a pending GitHub review are separate decisions. You can also ask for a detailed startup report for every connected checkout.
-
-- **Clock.** Buddy uses the computer’s local time zone by default. To keep journal dates, priority lists and checkpoint tags consistent across machines, set the same IANA zone in every environment that runs Buddy, for example `export BUDDY_TIMEZONE=Europe/Paris`. Keep it stable while a checkpoint is open.
-- **GitHub links.** Set `origin` to your notebook’s GitHub HTTPS or SSH URL. Buddy uses it for preservation links and to verify that completed reviews belong to this notebook.
-- **Review notes.** Keep Buddy implementation reviews under `domains/buddy-of-mine/` for automatic archival. To choose another folder under `domains/`, set a relative path such as `export BUDDY_REVIEW_FOLDER=tools/reviews`. Reviews elsewhere follow the ordinary manual procedure.
-- **Other checkouts.** The [registry](../system/repositories.toml) is optional. Each enabled checkout receives a pull and status check at startup. See [connected repositories](../system/scripts/README.md) for local path overrides.
-
 ## Git and Python
 
 Install Git and [uv](https://docs.astral.sh/uv/getting-started/installation/) with your platform’s package manager. Run commands from the affected checkout root. If uv cannot find a compatible Python, update uv through its original installer. Run the following command to let uv select Python according to [pyproject.toml](../pyproject.toml) and install the locked dependencies.
@@ -33,10 +22,10 @@ Use your package manager to install Node.js with npm. Choose a release that sati
 
 If no compatible installation is available, Buddy installs the locked packages automatically. npm needs registry access only for packages missing from its cache.
 
-If setup fails, check package access and write permission in the common Git directory, then retry. To verify both tools and print the [Squinch](squinch.md) version, run `uv run python system/scripts/buddy_tools.py --version`.
+If setup fails, check package access and write permission in the common Git directory, then retry. To verify both tools and print the [Squinch](squinch.md) version, run `uv run python scripts/buddy_tools.py --version`.
 
 ## Continue the turn
 
 - If startup failed, reuse the printed `--chat ID`. Keep `--new` only if the new conversation never received an ID.
 - If finish failed before saving state, retry finish with the same journal body and the latest reported turn HEAD.
-- If finish saved state, run `uv run python system/scripts/turn.py resume --head TURN_HEAD` with the saved HEAD. This avoids a duplicate entry.
+- If finish saved state, run `uv run python scripts/turn.py resume --head TURN_HEAD` with the saved HEAD. This avoids a duplicate entry.
