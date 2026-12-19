@@ -2,9 +2,9 @@
 
 **TL;DR** Each tracked item has a five-character ID linking its priority entry to its domain context. Organize the priority list around what needs attention and keep the details in the domain note. Sync checks the links and reconciles completion across copies.
 
-An item is something you want to keep in view, even if it has no next action. Organize the Markdown files under `20-PRIORITIES/` as you choose. These priority lists collectively form the priority index. The helper finds entries recursively. Sync creates active Unplanned and Closed independently when needed and removes each when its last item leaves. Other open Markdown lists can be named and organized freely. The [Set aside ritual](../rituals/set-aside.md) moves the current root files together and creates fresh lists. Each dated set keeps its own Closed list. Its checked items remain closed until explicitly reopened.
+An item is something you want to keep in view, even if it has no next action. Organize the Markdown files under `20-PRIORITIES/` as you choose. These priority lists collectively form the priority index. The helper finds entries recursively. Sync creates active Unplanned and Closed independently when needed and removes each when its last item leaves. Other open Markdown lists can be named and organized freely. The [Set aside ritual](DD/system/rituals/set-aside.md) moves the current root files together and creates fresh lists. Each dated set keeps its own Closed list. Its checked items remain closed until explicitly reopened.
 
-Completed BuddyOfMine implementation and review items follow the Buddy-specific cleanup in [Capture](../rituals/capture.md). Otherwise Closed keeps completed items and things you explicitly chose to let go of. A deliberately deferred item stays open.
+Completed BuddyOfMine implementation and review items follow the Buddy-specific cleanup in [Capture](DD/system/rituals/capture.md). Otherwise Closed keeps completed items and things you explicitly chose to let go of. A deliberately deferred item stays open.
 
 ## Capture and sort
 
@@ -16,8 +16,8 @@ Write a checkbox in the relevant domain note, then run `uv run python scripts/it
 
 Each permanent ID has five uppercase letters or digits from `0123456789ABCDEFGHJKMNPQRSTVWXYZ`. Use the ID alone as the label of the final Markdown link on each checkbox. Start the line with `- [ ] ` for open items or `- [x] ` for completed items. The helper accepts leading and trailing whitespace. These two links illustrate the same item.
 
-- In a priority list, `[KS8XN](../30-DOMAINS/work/platform/sdk/sdk-maintenance.md)` opens the chosen domain note containing that ID.
-- In the domain note, `[KS8XN](../../../../20-PRIORITIES/20-DO-TODAY.md)` opens the list currently holding that ID.
+- In a priority list, `[KS8XN](../domains/work/platform/sdk/sdk-maintenance.md)` opens the chosen domain note containing that ID.
+- In the domain note, `[KS8XN](../priorities/eisenhower/do-today.md)` opens the list currently holding that ID.
 
 Use relative paths from each note. To add context elsewhere, copy the domain-side link with the same ID and run sync to adjust its path. Keep the priority link pointing to one of the matching notes. Sync refreshes every backlink after a move, closure or reopening and repairs the forward link when only one domain note matches. If several notes match and the original destination is gone, choose the destination manually. Never add an HTML comment for the ID.
 
@@ -31,7 +31,7 @@ Check the item in a priority list or in its domain note, then run sync. Sync mov
 
 ## Delete a tracked item
 
-When deletion of a tracked item is authorized, identify it by ID across the priority lists (including Closed) and maintained domain notes. Preserve the removed public text under the [deletion ritual](../rituals/preserve-deleted-material.md). Remove its matching priority list entry and checkbox copies, while retaining independent information. Respect protections for historical material and sources. For a manual removal, first settle its scope under [Handle uncommitted changes](../rituals/handle-uncommitted-changes.md). Run sync and verify the ID is absent from the priority lists and domain notes.
+When deletion of a tracked item is authorized, identify it by ID across the priority lists (including Closed) and maintained domain notes. Preserve the removed public text under the [deletion ritual](DD/system/rituals/preserve-deleted-material.md). Remove its matching priority list entry and checkbox copies, while retaining independent information. Respect protections for historical material and sources. For a manual removal, first settle its scope under [Handle uncommitted changes](DD/system/rituals/handle-uncommitted-changes.md). Run sync and verify the ID is absent from the priority lists and domain notes.
 
 ## Verify
 

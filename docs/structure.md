@@ -32,7 +32,7 @@ scripts/                        portable mechanical helpers
 .githooks/                      versioned Git hooks
 ```
 
-After [Set aside](../rituals/set-aside.md), empty Unplanned and Closed templates are available for manual planning. Empty folders are unnecessary. Python scaffolding at the root is incidental; reading notes requires no Python installation. Run the helper scripts with `uv run python`. They use the Python standard library. Ordinary paths use lowercase kebab-case; conventional infrastructure names are retained.
+After [Set aside](DD/system/rituals/set-aside.md), empty Unplanned and Closed templates are available for manual planning. Empty folders are unnecessary. Python scaffolding at the root is incidental; reading notes requires no Python installation. Run the helper scripts with `uv run python`. They use the Python standard library. Ordinary paths use lowercase kebab-case; conventional infrastructure names are retained.
 
 ## Working notes
 
@@ -58,17 +58,17 @@ Links open the whole note. When referring to a section, name its exact heading i
 
 ## Journal and archives
 
-Except for a routine, clean [activation](../rituals/activate.md), record every user turn in `journal/YYYY/MM/DD.md`, with an actual ISO timestamp in Europe/Kyiv. Timestamps use [the glossary’s recording-time convention](glossary.md), without per-entry labels. Keep known timestamps ascending. Only dates containing both timed and untimed entries need separate grouping headings; missing times remain unknown.
+Except for a routine, clean [activation](DD/system/rituals/activate.md), record every user turn in `journal/YYYY/MM/DD.md`, with an actual ISO timestamp in Europe/Kyiv. Timestamps use [the glossary’s recording-time convention](glossary.md), without per-entry labels. Keep known timestamps ascending. Only dates containing both timed and untimed entries need separate grouping headings; missing times remain unknown.
 
 Reference archives retain their original research date and are not freshly verified just because they move. Archiving does not imply completion. Git retains earlier versions of changed or deleted notes.
 
-Use the same day folder for [removed public material](../rituals/preserve-deleted-material.md) and explicit archives. On an explicit request to [archive specified material](../rituals/archive.md), use `10-ARCHIVE/YYYY/MM/DD/` with the local date of archival. Keep the subject path beneath the day folder. When archiving an external reference, keep it under a `references/` folder beneath the repository-root `10-ARCHIVE/` so its source protections continue to apply.
+Use the same day folder for [removed public material](DD/system/rituals/preserve-deleted-material.md) and explicit archives. On an explicit request to [archive specified material](DD/system/rituals/archive.md), use `10-ARCHIVE/YYYY/MM/DD/` with the local date of archival. Keep the subject path beneath the day folder. When archiving an external reference, keep it under a `references/` folder beneath the repository-root `10-ARCHIVE/` so its source protections continue to apply.
 
 ## Backstage
 
 The drafting space is private by default. For a combined consume and reference request, move the named file directly to its visible reference folder before reading. For standalone consumption, read existing references outside backstage (including files in subfolders of `references/`) and already dated backstage material in place. Move other specified files to `40-BACKSTAGE/YYYY/MM/DD/` before reading. A request to look does not itself authorize a move.
 
-Invoked PR-comment resolution permits reading only the backstage file directly commented on, only as needed on that occasion. Human-only comments grant no access. Siblings and other drafts stay private. See [consume](../rituals/consume.md) and [resolve comments](../rituals/resolve-comments.md).
+Invoked PR-comment resolution permits reading only the backstage file directly commented on, only as needed on that occasion. Human-only comments grant no access. Siblings and other drafts stay private. See [consume](DD/system/rituals/consume.md) and [resolve comments](DD/system/rituals/resolve-comments.md).
 
 ## Procedures and checks
 
