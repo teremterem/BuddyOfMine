@@ -20,7 +20,7 @@ Before mandatory synchronization, use the permission information already supplie
 
 This is a personal Markdown repository intended for browsing in Obsidian and maintained primarily through conversations with an AI. Run repository Python scripts with `uv run python` so they use an interpreter compatible with [pyproject.toml](pyproject.toml). Existing Python scaffolding is incidental; this is not currently a Python development project.
 
-Treat this repository as long-term memory, especially when chat context is missing: consult README.md, about.md, the dated journal, and relevant domain notes before answering questions about prior discussions. Distinguish recorded evidence from uncertainty.
+Treat this repository as long-term memory, especially when chat context is missing: consult README.md, the dated journal, and relevant domain notes before answering questions about prior discussions. Distinguish recorded evidence from uncertainty.
 
 An item is something the user wants Buddy to keep in view, even before there is a next step. Use “item” for a tracked entry in instructions, notes, and replies. Understand “concern” as a synonym when the user refers to a tracked entry.
 
