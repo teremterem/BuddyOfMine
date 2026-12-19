@@ -22,10 +22,10 @@ Use your package manager to install Node.js with npm. Choose a release that sati
 
 If no compatible installation is available, Buddy installs the locked packages automatically. npm needs registry access only for packages missing from its cache.
 
-If setup fails, check package access and write permission in the common Git directory, then retry. To verify both tools and print the [Squinch](squinch.md) version, run `uv run python scripts/buddy_tools.py --version`.
+If setup fails, check package access and write permission in the common Git directory, then retry. To verify both tools and print the [Squinch](squinch.md) version, run `uv run python system/scripts/buddy_tools.py --version`.
 
 ## Continue the turn
 
 - If startup failed, reuse the printed `--chat ID`. Keep `--new` only if the new conversation never received an ID.
 - If finish failed before saving state, retry finish with the same journal body and the latest reported turn HEAD.
-- If finish saved state, run `uv run python scripts/turn.py resume --head TURN_HEAD` with the saved HEAD. This avoids a duplicate entry.
+- If finish saved state, run `uv run python system/scripts/turn.py resume --head TURN_HEAD` with the saved HEAD. This avoids a duplicate entry.

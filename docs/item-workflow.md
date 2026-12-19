@@ -12,7 +12,7 @@ Add new entries at the top of the destination list, including Closed. In a named
 
 When capturing an item the user already placed in a priority list, keep its position. Record its list, section, indentation and neighboring items before sync. Once it has an ID, return the linked checkbox to that spot and verify its backlink and order. Apply this to batches in their original order.
 
-Write a checkbox in the relevant domain note, then run `uv run python scripts/items.py sync` from the repository root. Sync gives each new item a permanent ID and puts it in Unplanned with a link to its domain note. An already checked domain item goes into Closed. Sync checks candidate IDs against all indexed IDs and maintained references. It serializes local writers while assigning them.
+Write a checkbox in the relevant domain note, then run `uv run python system/scripts/items.py sync` from the repository root. Sync gives each new item a permanent ID and puts it in Unplanned with a link to its domain note. An already checked domain item goes into Closed. Sync checks candidate IDs against all indexed IDs and maintained references. It serializes local writers while assigning them.
 
 Each permanent ID has five uppercase letters or digits from `0123456789ABCDEFGHJKMNPQRSTVWXYZ`. Use the ID alone as the label of the final Markdown link on each checkbox. Start the line with `- [ ] ` for open items or `- [x] ` for completed items. The helper accepts leading and trailing whitespace. These two links illustrate the same item.
 
@@ -23,11 +23,11 @@ Use relative paths from each note. To add context elsewhere, copy the domain-sid
 
 Use a checkbox to register a matching item in another domain. When an item’s wording changes, search for its exact ID in the priority index and maintained domain notes, excluding external references. Read each occurrence and carry the change wherever the old wording would now misstate the item. Preserve useful local detail, concise planning labels and the original ID.
 
-To sort an item, ask Buddy to move it by name or ID, or move its entire checkbox line to another open list, adjusting relative links when moving between folders. Pass a repository-relative Markdown path to `uv run python scripts/items.py move 7K3MX <destination>`. Create a new destination note before moving an entry into it.
+To sort an item, ask Buddy to move it by name or ID, or move its entire checkbox line to another open list, adjusting relative links when moving between folders. Pass a repository-relative Markdown path to `uv run python system/scripts/items.py move 7K3MX <destination>`. Create a new destination note before moving an entry into it.
 
 ## Close and reopen
 
-Check the item in a priority list or in its domain note, then run sync. Sync moves the checked line into Closed, adjusts relative links, and checks other domain checkboxes carrying that ID. When explicitly letting something go, include the reason in the priority list entry. To reopen an item, use `uv run python scripts/items.py reopen 7K3MX`. It returns to Unplanned under its original ID.
+Check the item in a priority list or in its domain note, then run sync. Sync moves the checked line into Closed, adjusts relative links, and checks other domain checkboxes carrying that ID. When explicitly letting something go, include the reason in the priority list entry. To reopen an item, use `uv run python system/scripts/items.py reopen 7K3MX`. It returns to Unplanned under its original ID.
 
 ## Delete a tracked item
 
@@ -35,9 +35,9 @@ When deletion of a tracked item is authorized, identify it by ID across the prio
 
 ## Verify
 
-Run `uv run python scripts/items.py check` for a read-only check. The pre-commit hook runs the same check on the staged version of the notes. Every ID appears exactly once under `20-PRIORITIES/` and at least once in maintained Markdown under `30-DOMAINS/`. Historical records (archive, journal and manual-change summaries), private drafts and external sources do not supply maintained references. Sync assigns IDs to new domain checkboxes. Repeated domain references are valid. Sync reports missing entries and duplicates for repair before it writes changes. Retain closed entries to keep old IDs reserved.
+Run `uv run python system/scripts/items.py check` for a read-only check. The pre-commit hook runs the same check on the staged version of the notes. Every ID appears exactly once under `20-PRIORITIES/` and at least once in maintained Markdown under `30-DOMAINS/`. Historical records (archive, journal and manual-change summaries), private drafts and external sources do not supply maintained references. Sync assigns IDs to new domain checkboxes. Repeated domain references are valid. Sync reports missing entries and duplicates for repair before it writes changes. Retain closed entries to keep old IDs reserved.
 
-In `uv run python scripts/items.py sync`, uv starts a Python interpreter compatible with [pyproject.toml](../pyproject.toml), and the script updates the Markdown checkboxes in the domain notes and priority lists. The script uses SQLite from Python’s standard library to keep two helper runs from updating the same checkout at once. The items themselves live in Markdown. Using uv makes the command consistent across machines. Replacing the old Unix-only lock was a separate portability decision. Git and uv must be available to the hook. See [Install or repair Buddy’s environment](installation-guide.md) for hook setup.
+In `uv run python system/scripts/items.py sync`, uv starts a Python interpreter compatible with [pyproject.toml](../pyproject.toml), and the script updates the Markdown checkboxes in the domain notes and priority lists. The script uses SQLite from Python’s standard library to keep two helper runs from updating the same checkout at once. The items themselves live in Markdown. Using uv makes the command consistent across machines. Replacing the old Unix-only lock was a separate portability decision. Git and uv must be available to the hook. See [Install or repair Buddy’s environment](installation-guide.md) for hook setup.
 
 The check verifies both link labels and destinations against the actual locations of matching IDs. It reports each ID-linked domain checkbox that differs from its priority list checkbox, with both file locations. It also reports checked rows in open lists and unchecked rows in Closed. Resolve missing IDs first. Only links in the final position on a checkbox line register an item ID. Unlinked paraphrases still require judgment.
 
