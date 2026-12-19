@@ -2,7 +2,7 @@
 
 [Chat guidance](../AGENTS.md) applies. If preservation fails, protect the original and report the unfinished step.
 
-When an edit removes substantive public material, keep a recoverable copy under `10-ARCHIVE/YYYY/MM/DD/` using the local date of the removal. Apply this both to the agent’s own edits and when picking up local changes. Moves, ordinary rewording that retains the information, and removal of an empty list need no copy.
+When an edit removes substantive public material, keep a recoverable copy under `archive/YYYY/MM/DD/` using the local date of the removal. Apply this both to the agent’s own edits and when picking up local changes. Moves, ordinary rewording that retains the information, and removal of an empty list need no copy.
 
 For a selected pre-edit public file, run `uv run python scripts/preserve-excerpt.py PRE_EDIT_SHA PATH`. For a Markdown passage add `--lines FIRST LAST` using inclusive line numbers from that revision. Record the reported path and repair any broken links.
 
