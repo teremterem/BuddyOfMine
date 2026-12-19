@@ -10,7 +10,7 @@ BuddyOfMine is a Git notebook for software engineers working with AI agents. You
 
 1. **In Obsidian**, open your notebook’s root folder as a vault. Start at [Home](../README.md) and follow the links to your project notes. You can search, read and edit the Markdown files directly.
 2. **In a coding agent such as Codex or Claude Code**, open that same folder as your workspace. Ask the agent to read and follow [AGENTS.md](../AGENTS.md) before it starts. Give it permission to run commands and access the separate checkout where your code lives.
-3. **Work across both tools.** Ask the agent to develop and test a change in the project. Open the resulting note in Obsidian to check the reasoning. If you edit it yourself, save it and tell the agent “Pick up my local changes.”
+3. **Work across both tools.** Ask the agent to develop and test a change in the project. Open the resulting note in Obsidian to check the reasoning. If you edit it yourself, save it and tell the agent “Pick up my local changes.” This approves committing and pushing all current edits, including backstage drafts. You can ask for a summary of public edits before deciding.
 
 ### 🧪 Try it on a bug
 

@@ -123,12 +123,14 @@ class Chats(unittest.TestCase):
             "your regular BuddyOfMine checkout on local main", self.log.getvalue()
         )
         self.assertIn(
-            "in this chat or leave them untouched and work from remote main without them.",
+            "commit and push these edits in this chat or leave them untouched "
+            "and work from remote main without them.",
             self.log.getvalue(),
         )
         self.assertNotIn("wait for another chat", self.log.getvalue())
         self.assertIn(
-            "approval to publish the entire batch including backstage authorizes --edits process",
+            "An explicit local pickup request authorizes --edits process "
+            "for the entire batch including backstage in this chat. Ask only if undecided.",
             self.log.getvalue(),
         )
         self.assertNotIn("changed since", self.log.getvalue())

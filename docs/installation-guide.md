@@ -1,12 +1,12 @@
 # Install or repair Buddy’s environment
 
-Use this guide for a fresh install or when a Buddy command fails. For a repair, use only the relevant section and retry the failed step. Skip routine checks.
+**TL;DR** For a fresh install, check who can read your remote and choose your publication settings before adding personal material. For a repair, use only the relevant section and retry the failed step. Skip routine checks.
 
 ## Choose your notebook settings
 
 Use a separate repository for your own notes. Check who can read its remote before enabling automatic publication. Buddy’s finish command records the conversation, stages all non-ignored changes and pushes to `main`. **Backstage limits what the agent reads. Anyone with repository access can read committed drafts.** Keep material you never want published outside the checkout.
 
-Tell Buddy whether it may publish routine turns automatically or should ask each time. Publishing pre-existing local edits and submitting a pending GitHub review are separate decisions. You can also ask for a detailed startup report for every connected checkout.
+You can approve routine publication once or grant standing approval. Buddy records standing approval in [AGENTS.md](../AGENTS.md) for the specified repository and branch. You can revoke it at any time. A new destination needs its own approval. Asking Buddy to pick up local changes separately approves publishing that entire batch. Submitting a pending GitHub review requires its own permission. You can also ask for a detailed startup report for every connected checkout.
 
 - **Clock.** Buddy uses the computer’s local time zone by default. To keep journal dates, priority lists and checkpoint tags consistent across machines, set the same IANA zone in every environment that runs Buddy, for example `export BUDDY_TIMEZONE=Europe/Paris`. Keep it stable while a checkpoint is open.
 - **GitHub links.** Set `origin` to your notebook’s GitHub HTTPS or SSH URL. Buddy uses it for preservation links and to verify that completed reviews belong to this notebook.

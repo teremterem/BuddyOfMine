@@ -368,7 +368,7 @@ def manual(args, root, name, preserve):
                     + (
                         "The edits changed since the previous decision. Ask again. "
                         if current != state["batch"]
-                        else "Explicit approval to publish the entire batch including backstage authorizes --edits process in this chat. Ask only if undecided. "
+                        else "An explicit local pickup request authorizes --edits process for the entire batch including backstage in this chat. Ask only if undecided. "
                     )
                     + "Only one chat should publish them. The choices are to commit and push these edits "
                     "in this chat or leave them untouched and work from remote main without them."
