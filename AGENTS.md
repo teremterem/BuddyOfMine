@@ -84,7 +84,7 @@ Maintain question-led folder indexes under the [repository structure guide](docs
 
 Keep links in active documents pointed to current material. Only journal entries and manual-change summaries may link from outside the archive to archived documents. If another document needs to cite or link archived material, ask the user how to proceed before adding the reference.
 
-Use the same repository-root `archive/YYYY/MM/DD/` folder for public material archived or removed on the same local day, including superseded references.
+Use the [notebook time zone](docs/installation-guide.md) for all dates and timestamps. Use the same repository-root `archive/YYYY/MM/DD/` folder for public material archived or removed on the same notebook day, including superseded references.
 
 The repository instructions comprise this file, the procedures in [Rituals](system/rituals/), the [repository structure guide](docs/structure.md), and the [item workflow guide](docs/item-workflow.md). For edits to any of them, follow [Maintain Buddy](system/rituals/maintain-buddy.md); the agent may suggest this ritual, but edits require user authorization.
 
