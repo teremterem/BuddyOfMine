@@ -62,7 +62,7 @@ Except for a routine, clean [activation](../system/rituals/activate.md), record 
 
 Reference archives retain their original research date and are not freshly verified just because they move. Archiving does not imply completion. Git retains earlier versions of changed or deleted notes.
 
-Use the same day folder for [removed public material](../system/rituals/preserve-deleted-material.md) and explicit archives. On an explicit request to [archive specified material](../system/rituals/archive.md), use `archive/YYYY/MM/DD/` with the local date of archival. Keep the subject path beneath the day folder. When archiving an external reference, keep it under a `references/` folder beneath the repository-root `archive/` so its source protections continue to apply.
+Use the same day folder for [removed public material](../system/rituals/preserve-deleted-material.md) and explicit archives. On an explicit request to [archive specified material](../system/rituals/archive.md), use `archive/YYYY/MM/DD/` with the notebook date of archival. Keep the subject path beneath the day folder. When archiving an external reference, keep it under a `references/` folder beneath the repository-root `archive/` so its source protections continue to apply.
 
 ## Backstage
 
