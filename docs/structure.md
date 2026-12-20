@@ -58,7 +58,7 @@ Links open the whole note. When referring to a section, name its exact heading i
 
 ## Journal and archives
 
-Except for a routine, clean [activation](../system/rituals/activate.md), record every user turn in `journal/YYYY/MM/DD.md`, with an actual ISO timestamp in Europe/Kyiv. Timestamps use [the glossary’s recording-time convention](glossary.md), without per-entry labels. Keep known timestamps ascending. Only dates containing both timed and untimed entries need separate grouping headings; missing times remain unknown.
+Except for a routine, clean [activation](../system/rituals/activate.md), record every user turn in `journal/YYYY/MM/DD.md`, with an actual ISO timestamp in the notebook time zone. Timestamps use [the glossary’s recording-time convention](glossary.md), without per-entry labels. Keep known timestamps ascending. Only dates containing both timed and untimed entries need separate grouping headings; missing times remain unknown.
 
 Reference archives retain their original research date and are not freshly verified just because they move. Archiving does not imply completion. Git retains earlier versions of changed or deleted notes.
 
