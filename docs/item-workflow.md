@@ -14,10 +14,10 @@ When capturing an item the user already placed in a priority list, keep its posi
 
 Write a checkbox in the relevant domain note, then run `uv run python system/scripts/items.py sync` from the repository root. Sync gives each new item a permanent ID and puts it in Unplanned with a link to its domain note. An already checked domain item goes into Closed. Sync checks candidate IDs against all indexed IDs and maintained references. It serializes local writers while assigning them.
 
-Each permanent ID has five uppercase letters or digits from `0123456789ABCDEFGHJKMNPQRSTVWXYZ`. Use the ID alone as the label of the final Markdown link on each checkbox. Start the line with `- [ ] ` for open items or `- [x] ` for completed items. The helper accepts leading and trailing whitespace. These two links illustrate the same item.
+Each permanent ID has five uppercase letters or digits from `0123456789ABCDEFGHJKMNPQRSTVWXYZ`. Use the ID alone as the label of the final Markdown link on each checkbox. Start the line with `- [ ] ` for open items or `- [x] ` for completed items. The helper accepts leading and trailing whitespace. For example, a reminder to book the return train has the same ID in both places.
 
-- In a priority list, `[KS8XN](../domains/work/platform/sdk/sdk-maintenance.md)` opens the chosen domain note containing that ID.
-- In the domain note, `[KS8XN](../priorities/eisenhower/do-today.md)` opens the list currently holding that ID.
+- In `priorities/eisenhower/do-today.md`, `[TR4N7](../../domains/travel/rail/tickets.md)` opens the chosen domain note containing that ID.
+- In the domain note, `[TR4N7](../../../priorities/eisenhower/do-today.md)` opens the list currently holding that ID.
 
 Use relative paths from each note. To add context elsewhere, copy the domain-side link with the same ID and run sync to adjust its path. Keep the priority link pointing to one of the matching notes. Sync refreshes every backlink after a move, closure or reopening and repairs the forward link when only one domain note matches. If several notes match and the original destination is gone, choose the destination manually. Never add an HTML comment for the ID.
 
