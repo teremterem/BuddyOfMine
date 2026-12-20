@@ -8,7 +8,7 @@ Completed BuddyOfMine implementation and review items follow the Buddy-specific 
 
 ## Capture and sort
 
-Add new entries at the top of the destination list, including Closed. In a named section, insert before its first item. For a batch, insert the entire block in its original order and preserve the order of existing items. In active Unplanned and Closed, place additions under a single `## YYYY-MM-DD` heading for today in Europe/Kyiv, newest day first. A reopened item receives its new Unplanned placement date. In other lists the helper places unsectioned additions above the first section heading. When a batch spans several domain notes or separate move commands, check the result against the supplied order before staging.
+Add new entries at the top of the destination list, including Closed. In a named section, insert before its first item. For a batch, insert the entire block in its original order and preserve the order of existing items. In active Unplanned and Closed, place additions under a single `## YYYY-MM-DD` heading for today in the notebook time zone, newest day first. A reopened item receives its new Unplanned placement date. In other lists the helper places unsectioned additions above the first section heading. When a batch spans several domain notes or separate move commands, check the result against the supplied order before staging.
 
 When capturing an item the user already placed in a priority list, keep its position. Record its list, section, indentation and neighboring items before sync. Once it has an ID, return the linked checkbox to that spot and verify its backlink and order. Apply this to batches in their original order.
 
