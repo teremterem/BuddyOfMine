@@ -9,26 +9,28 @@ BuddyOfMine is a Markdown repository for Obsidian and GitHub. Work directly on `
 ```text
 README.md                       home and domain navigation
 AGENTS.md                       assistant instructions
-10-ARCHIVE/YYYY/MM/DD/          archived and removed public material by date
-20-PRIORITIES/                  priority lists, organized as the user chooses
-  10-UNPLANNED.md               exists while items await prioritization
-  20-DO-TODAY.md
-  30-important.md
-  40-urgent.md
-  50-defer-forever.md
-  90-CLOSED.md                  holds completed items and their reserved IDs
-  set-aside/                 saved priority lists
-30-DOMAINS/                     current subject notes and item references
-40-BACKSTAGE/                   private drafting space
+archive/YYYY/MM/DD/             archived and removed public material by date
+priorities/                     priority lists, organized as the user chooses
+  unplanned.md                  exists while items await prioritization
+  eisenhower/do-today.md
+  eisenhower/important.md
+  eisenhower/urgent.md
+  eisenhower/will-never-do.md
+  closed.md                     holds completed items and their reserved IDs
+  set-aside/                    saved priority lists
+domains/                        current subject notes and item references
+backstage/                      private drafting space
   YYYY/MM/DD/                   consumed or archived private material by date
-journal/YYYY/MM/DD.md            conversation records with timestamps
-manual-changes/YYYY/MM/DD/<full-commit-hash>.md  summary of pre-existing uncommitted work
+journal/YYYY/MM/DD.md           conversation records with timestamps
+journal/manual-changes/YYYY/MM/DD/<full-commit-hash>.md summary of pre-existing uncommitted work
 docs/                           setup and repository guides
   glossary.md                   shared vocabulary
   item-workflow.md              tracking and prioritizing items
   structure.md                  this guide
-rituals/                        procedures loaded for the relevant operation
-scripts/                        portable mechanical helpers
+system/repositories.toml        connected checkout registry
+system/tests/                   automated tests
+system/rituals/                 procedures loaded for the relevant operation
+system/scripts/                 portable mechanical helpers
 .githooks/                      versioned Git hooks
 ```
 
@@ -58,11 +60,11 @@ Links open the whole note. When referring to a section, name its exact heading i
 
 ## Journal and archives
 
-Except for a routine, clean [activation](../system/rituals/activate.md), record every user turn in `journal/YYYY/MM/DD.md`, with an actual ISO timestamp in Europe/Kyiv. Timestamps use [the glossary’s recording-time convention](glossary.md), without per-entry labels. Keep known timestamps ascending. Only dates containing both timed and untimed entries need separate grouping headings; missing times remain unknown.
+Except for a routine, clean [activation](../system/rituals/activate.md), record every user turn in `journal/YYYY/MM/DD.md`, with an actual ISO timestamp in the notebook time zone. Timestamps use [the glossary’s recording-time convention](glossary.md), without per-entry labels. Keep known timestamps ascending. Only dates containing both timed and untimed entries need separate grouping headings; missing times remain unknown.
 
 Reference archives retain their original research date and are not freshly verified just because they move. Archiving does not imply completion. Git retains earlier versions of changed or deleted notes.
 
-Use the same day folder for [removed public material](../system/rituals/preserve-deleted-material.md) and explicit archives. On an explicit request to [archive specified material](../system/rituals/archive.md), use `archive/YYYY/MM/DD/` with the local date of archival. Keep the subject path beneath the day folder. When archiving an external reference, keep it under a `references/` folder beneath the repository-root `archive/` so its source protections continue to apply.
+Use the same day folder for [removed public material](../system/rituals/preserve-deleted-material.md) and explicit archives. On an explicit request to [archive specified material](../system/rituals/archive.md), use `archive/YYYY/MM/DD/` with the notebook date of archival. Keep the subject path beneath the day folder. When archiving an external reference, keep it under a `references/` folder beneath the repository-root `archive/` so its source protections continue to apply.
 
 ## Backstage
 

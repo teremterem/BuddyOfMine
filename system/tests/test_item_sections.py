@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from scripts import items
+from system.scripts import items
 
 
 class PrioritySectionsTest(unittest.TestCase):
@@ -24,25 +24,25 @@ class PrioritySectionsTest(unittest.TestCase):
         self.assertEqual(assigned, [(key, domain, items.UNPLANNED)])
         self.assertEqual(items.update(notes, "sync", None, None), [])
         self.assertIn(
-            f"[{key}](../30-DOMAINS/a%20folder/work.md)", notes[items.UNPLANNED][-1]
+            f"[{key}](../domains/a%20folder/work.md)", notes[items.UNPLANNED][-1]
         )
         notes[other] = [f"- [ ] Context [{key}](old.md)\n"]
         items.update(notes, "move", key, nested)
-        self.assertIn("[more](../../30-DOMAINS/a%20folder/more.md)", notes[nested][-1])
+        self.assertIn("[more](../../domains/a%20folder/more.md)", notes[nested][-1])
         for path in (domain, other):
-            self.assertIn("20-PRIORITIES/plans/next%20list.md)", notes[path][0])
+            self.assertIn("priorities/plans/next%20list.md)", notes[path][0])
         notes[items.UNPLANNED].append(
             items.relocate(notes[nested].pop(), nested, items.UNPLANNED)
         )
         with self.assertRaisesRegex(ValueError, "must link"):
             items.validate(notes)
         items.update(notes, "sync", None, None)
-        self.assertIn("10-UNPLANNED.md)", notes[other][0])
+        self.assertIn("unplanned.md)", notes[other][0])
 
     def test_reports_every_missing_id_even_with_a_duplicate(self):
         priority = items.PRIORITIES / "next.md"
         domain = items.DOMAINS / "work.md"
-        row = "- [ ] Existing [ABC12](../30-DOMAINS/work.md)"
+        row = "- [ ] Existing [ABC12](../domains/work.md)"
         notes = {
             priority: ["- [ ] First", row, row],
             domain: ["# Work", "- [x] Second", "- [ ] Third"],
@@ -82,18 +82,32 @@ class PrioritySectionsTest(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as folder,
             contextlib.chdir(folder),
-            patch.object(sys, "path", [str(items.ROOT / "scripts"), *sys.path]),
+            patch.object(sys, "path", [str(items.ROOT / "system/scripts"), *sys.path]),
         ):
             items.PRIORITIES.mkdir()
             items.DOMAINS.mkdir()
             domain = items.DOMAINS / "work.md"
-            intro = "[Current](../20-PRIORITIES/10-UNPLANNED.md)\n"
+            intro = "[Current](../priorities/unplanned.md)\n"
             domain.write_text(intro + "- [ ] Next\n- [x] Done\n")
             notes = items.read_notes()
             items.update(notes, "sync", None, None)
             for path, lines in notes.items():
                 path.write_text("".join(lines))
+            today = items.PRIORITIES / "eisenhower/do-today.md"
+            today.parent.mkdir()
+            today.write_text("- [ ] Plan [ABC12](../../domains/work.md)\n")
+            with domain.open("a") as stream:
+                stream.write(
+                    "- [ ] Plan [ABC12](../priorities/eisenhower/do-today.md)\n"
+                )
+            custom = today.with_name("custom.md")
+            custom.write_text("# Custom\n")
             items.set_aside(items.read_notes())
+            (saved,) = items.SET_ASIDE.glob("*/eisenhower/do-today.md")
+            self.assertIn("ABC12", saved.read_text())
+            self.assertIn(str(saved), domain.read_text())
+            self.assertNotIn("ABC12", today.read_text())
+            self.assertTrue(custom.exists())
             for path in items.LISTS:
                 with self.subTest(path=path):
                     headings = [
@@ -107,17 +121,17 @@ class PrioritySectionsTest(unittest.TestCase):
                         else []
                     )
                     self.assertEqual(headings, expected)
-            self.assertTrue((items.PRIORITIES / "20-DO-TODAY.md").is_file())
+            self.assertTrue((items.PRIORITIES / "eisenhower/do-today.md").is_file())
             self.assertTrue(domain.read_text().startswith(intro))
-            self.assertEqual(domain.read_text().count("/set-aside/"), 2)
-            self.assertEqual(len(items.validate(items.read_notes())), 2)
+            self.assertEqual(domain.read_text().count("/set-aside/"), 3)
+            self.assertEqual(len(items.validate(items.read_notes())), 3)
 
     def test_close_move_and_reopen(self):
-        source = Path("20-PRIORITIES/do-now.md")
-        other = Path("20-PRIORITIES/other.md")
-        domain = Path("30-DOMAINS/work.md")
-        done = "- [x] Done [ABC12](../30-DOMAINS/work.md)\n"
-        todo = "- [ ] Next [DEF34](../30-DOMAINS/work.md)\n"
+        source = Path("priorities/do-now.md")
+        other = Path("priorities/other.md")
+        domain = Path("domains/work.md")
+        done = "- [x] Done [ABC12](../domains/work.md)\n"
+        todo = "- [ ] Next [DEF34](../domains/work.md)\n"
         notes = {
             source: [
                 "# Do now\n",
@@ -130,8 +144,8 @@ class PrioritySectionsTest(unittest.TestCase):
             ],
             other: ["# Other\n"],
             domain: [
-                "- [x] Done [ABC12](../20-PRIORITIES/do-now.md)\n",
-                "- [ ] Next [DEF34](../20-PRIORITIES/do-now.md)\n",
+                "- [x] Done [ABC12](../priorities/do-now.md)\n",
+                "- [ ] Next [DEF34](../priorities/do-now.md)\n",
             ],
             items.CLOSED: [],
             items.UNPLANNED: [],

@@ -39,6 +39,13 @@ class RitualReportTest(unittest.TestCase):
 
 class CheckpointTest(unittest.TestCase):
     def setUp(self):
+        self.enterContext(
+            patch.dict(
+                os.environ,
+                BUDDY_TIMEZONE="Etc/GMT-2",
+                BUDDY_REVIEW_FOLDER="tools/reviews",
+            )
+        )
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(contextlib.chdir(root))
         git("init", "--bare", "remote")
@@ -127,6 +134,19 @@ class CheckpointTest(unittest.TestCase):
     def run_finish(self):
         finish.complete(1, "test", checkpoint.inspect)
 
+    def test_manual_summary_is_not_a_checkpoint_record(self):
+        marker = f"Merged checkpoint [PR #1]({self.pr['url']})"
+        summary = Path("journal/manual-changes/2026/12/17/example.md")
+        summary.parent.mkdir(parents=True)
+        summary.write_text(marker)
+        self.commit("summary only")
+        self.assertFalse(finish.recorded(marker))
+        entry = Path("journal/2026/12/17.md")
+        entry.parent.mkdir(parents=True)
+        entry.write_text(marker)
+        self.commit("journal entry")
+        self.assertTrue(finish.recorded(marker))
+
     def test_lost_creation_response_and_completed_retry(self):
         with self.assertRaisesRegex(SystemExit, "Lost response"):
             self.run_finish()
@@ -214,15 +234,22 @@ class CheckpointTest(unittest.TestCase):
         git("push", "origin", "main")
         with self.assertRaisesRegex(SystemExit, "ordinary manual-change"):
             retire_review.retire(git("rev-parse", "HEAD"))
-        self.assertFalse(Path("10-ARCHIVE").exists())
+        self.assertFalse(Path("archive").exists())
 
     def test_review(self):
         items = retire_review.items
-        domain = Path("30-DOMAINS/personal-projects/buddy-of-mine/example.md")
+        domain = Path("domains/tools/reviews/example.md")
         domain.parent.mkdir(parents=True)
         index = items.UNPLANNED
         index.parent.mkdir()
-        url = "https://github.com/teremterem/BuddyOfMine/pull/94"
+        self.enterContext(
+            patch.object(
+                retire_review,
+                "github_url",
+                return_value="https://github.com/example/notebook",
+            )
+        )
+        url = "https://github.com/example/notebook/pull/94"
         label = f"- [ ] Review the rename. [PR #94]({url}), [commit {self.main[:7]}]({url}/commits/{self.main}). "
         for src, target in [(domain, index), (index, domain)]:
             src.write_text(
@@ -244,18 +271,27 @@ class CheckpointTest(unittest.TestCase):
                 else:
                     with self.assertRaisesRegex(SystemExit, "ordinary manual-change"):
                         retire_review.verify_pair(alternate, entries)
+        with (
+            patch.object(
+                retire_review,
+                "github_url",
+                return_value="https://github.com/example/other",
+            ),
+            self.assertRaises(SystemExit),
+        ):
+            retire_review.verify_pair(notes, entries)
         self.commit("review")
         index.write_text(index.read_text().replace("[ ]", "[x]"))
         self.commit("Preserve manual changes (test)")
         git("push", "origin", "main")
         sha = git("rev-parse", "HEAD")
         retire_review.retire(sha)
-        files = list(Path("10-ARCHIVE").rglob("*.md"))
+        files = list(Path("archive").rglob("*.md"))
         self.assertEqual(len(files), 2)
         for src, target in [files, files[::-1]]:
             self.assertIn(items.item_link("ABCDE", src, target), src.read_text())
         self.assertNotIn("ABCDE", domain.read_text() + index.read_text())
-        (summary,) = Path("manual-changes").rglob("*.md")
+        (summary,) = Path("journal/manual-changes").rglob("*.md")
         self.assertIn(f"[Preservation commit {sha[:7]}]", summary.read_text())
 
 
