@@ -128,7 +128,7 @@ class Chats(unittest.TestCase):
         )
         self.assertNotIn("wait for another chat", self.log.getvalue())
         self.assertIn(
-            "approval to publish the entire batch including backstage authorizes --edits process",
+            "An explicit local pickup request authorizes --edits process",
             self.log.getvalue(),
         )
         self.assertNotIn("changed since", self.log.getvalue())
