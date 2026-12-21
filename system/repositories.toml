@@ -1,19 +1,13 @@
-[ahz-platform-sdk]
-path = "../ahz-platform-sdk"
-remote = "git@github.com:dtt-agent-horizon-platform/ahz-platform-sdk.git"
-description = "Agent Horizon Python SDK, including the client facade, generated client, generator inputs, async resource access, runtime and tests."
+# Optional checkouts to pull and report at the start of each turn.
+# Leave this file commented out to work with Buddy alone.
+# Paths are relative to the regular Buddy checkout. Git uses each checkout's
+# own upstream. The remote and description are for readers.
+#
+# [last-out]
+# path = "../last-out"
+# remote = "https://github.com/example/last-out.git"
+# description = "Shared checklist for a volunteer theatre crew."
 
-[ahz-platform-services]
-path = "../ahz-platform-services"
-remote = "git@github.com:dtt-agent-horizon-platform/ahz-platform-services.git"
-description = "Platform applications and shared services, including web UI, management and SDK APIs, registry behavior and shared contracts."
-
-[ahz-template-agents]
-path = "../ahz-template-agents"
-remote = "git@github.com:dtt-agent-horizon-platform/ahz-template-agents.git"
-description = "Independently installable Python/LangGraph agent templates, example workflows, manifests, SDK usage and shared metadata validation."
-
-[ahz-aisdlc-context-platform]
-path = "../ahz-aisdlc-context-platform"
-remote = "git@github.com:dtt-agent-horizon-platform/ahz-aisdlc-context-platform.git"
-description = "Agent Horizon knowledge base with technical and functional requirements, decisions, delivery context, approved intents and working drafts."
+[last-out]
+path = "../last-out"
+description = "The Lantern’s stage-door checklist (local demo checkout)."
