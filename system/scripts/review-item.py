@@ -139,11 +139,12 @@ if __name__ == "__main__":
     if len(prs) != 1:
         parser.error("Expected one standing PR.")
     pr = prs[0]
+    repo = pr["url"].split("github.com/")[1].split("/pull/")[0]
     commits = output(
         "gh",
         "api",
         "--paginate",
-        f"repos/{{owner}}/{{repo}}/pulls/{pr['number']}/commits",
+        f"repos/{repo}/pulls/{pr['number']}/commits",
         "--jq",
         ".[].sha",
     ).splitlines()

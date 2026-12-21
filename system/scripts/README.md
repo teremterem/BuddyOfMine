@@ -4,6 +4,10 @@
 
 Run these commands from the repository root with `uv` installed. The prefix `uv run python` selects a Python interpreter compatible with [pyproject.toml](../../pyproject.toml). The Git checks and turn commands also require Git. Paths containing spaces should be quoted.
 
+## Which repository receives checkpoint operations?
+
+Checkpoint, feedback and implementation review helpers derive the repository from `origin`. They verify its exact name and private visibility with GitHub CLI and target it explicitly. A redirect, public repository or mismatched PR stops the operation. Check the [notebook destination](../../docs/setup-for-agent.md) and GitHub access before retrying. Run `uv run python system/scripts/checkpoint.py` without mutation flags to inspect a standing draft.
+
 ## check-links.py
 
 ```sh

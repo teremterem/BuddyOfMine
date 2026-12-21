@@ -4,7 +4,7 @@ import argparse
 import json
 from concurrent.futures import ThreadPoolExecutor
 
-from checkpoint import output, standing
+from checkpoint import output, private_repo, standing
 from parallel import report_status
 
 
@@ -21,9 +21,7 @@ def feedback(number=None, head=None, ready=None):
         if len(prs) != 1:
             raise SystemExit("Expected one standing PR.")
         number = prs[0]["number"]
-    repo = output(
-        "gh", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"
-    )
+    repo = private_repo()
     owner, name = repo.split("/")
     root = f"repos/{repo}/pulls/{number}"
 
@@ -42,6 +40,7 @@ def feedback(number=None, head=None, ready=None):
             pr["state"] != "open"
             or pr["head"]["ref"] != "main"
             or pr["base"]["ref"] != "curated"
+            or pr["base"]["repo"]["full_name"] != repo
             or pr["head"]["repo"]["full_name"] != repo
             or (head and head != pr["head"]["sha"])
         ):

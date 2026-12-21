@@ -78,6 +78,11 @@ class CheckpointTest(unittest.TestCase):
             "mergeable": "UNKNOWN",
             "statusCheckRollup": [],
         }
+        self.enterContext(
+            patch.object(
+                checkpoint, "github_url", return_value="https://github.com/test/repo"
+            )
+        )
         self.enterContext(patch.object(checkpoint, "output", self.output))
         self.enterContext(patch.object(finish, "output", self.output))
         self.enterContext(patch.object(finish, "record", self.record))
@@ -98,7 +103,11 @@ class CheckpointTest(unittest.TestCase):
             return "git@github.com:test/repo.git"
         if args[0] == "git":
             return git(*args[1:])
+        if args[:3] == ("gh", "repo", "view"):
+            self.assertEqual(args[3], "test/repo")
+            return json.dumps({"nameWithOwner": "test/repo", "isPrivate": True})
         if args[:3] == ("gh", "pr", "view"):
+            self.assertEqual(args[args.index("--repo") + 1], "test/repo")
             return json.dumps(self.pr)
         if "GET" in args:
             for draft in self.drafts:
@@ -300,13 +309,11 @@ class FeedbackTest(unittest.TestCase):
         barrier = Barrier(5, timeout=5)
 
         def api(*args):
-            if args[1] == "repo":
-                return "test/repo"
             if args[2].endswith("/pulls/1"):
                 return json.dumps(
                     {
                         "state": "open",
-                        "base": {"ref": "curated"},
+                        "base": {"ref": "curated", "repo": {"full_name": "test/repo"}},
                         "head": {
                             "ref": "main",
                             "sha": "changed",
@@ -318,7 +325,51 @@ class FeedbackTest(unittest.TestCase):
             return ""
 
         with (
-            patch.dict(reports["feedback"].__globals__, output=api),
+            patch.dict(
+                reports["feedback"].__globals__,
+                output=api,
+                private_repo=lambda: "test/repo",
+            ),
             self.assertRaisesRegex(SystemExit, "revision changed"),
         ):
             reports["feedback"](1, "original")
+
+
+class TargetTest(unittest.TestCase):
+    @patch.object(checkpoint, "github_url", return_value="https://github.com/test/repo")
+    def test_rejects_public_or_redirected_origin_before_pr_lookup(self, _url):
+        for repo, private in (("test/repo", False), ("test/other", True)):
+            data = json.dumps({"nameWithOwner": repo, "isPrivate": private})
+            with patch.object(checkpoint, "output", return_value=data) as call:
+                with self.assertRaisesRegex(SystemExit, "private notebook"):
+                    checkpoint.standing()
+                call.assert_called_once_with(
+                    "gh",
+                    "repo",
+                    "view",
+                    "test/repo",
+                    "--json",
+                    "nameWithOwner,isPrivate",
+                )
+
+    @patch.object(checkpoint, "private_repo", return_value="test/repo")
+    def test_explicit_target_and_wrong_response(self, _repo):
+        row = {
+            "number": 1,
+            "url": "https://github.com/test/repo/pull/1",
+            "isCrossRepository": False,
+        }
+        with patch.object(checkpoint, "output", return_value=json.dumps([row])) as call:
+            self.assertEqual(checkpoint.standing(), [row])
+            args = call.call_args.args
+            self.assertEqual(args[args.index("--repo") + 1], "test/repo")
+        row["url"] = "https://github.com/test/other/pull/1"
+        for command, data in (
+            (checkpoint.standing, [row]),
+            (lambda: checkpoint.snapshot(1), row),
+        ):
+            with (
+                patch.object(checkpoint, "output", return_value=json.dumps(data)),
+                self.assertRaisesRegex(SystemExit, "not match"),
+            ):
+                command()
