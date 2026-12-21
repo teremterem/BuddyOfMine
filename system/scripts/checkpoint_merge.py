@@ -140,7 +140,7 @@ def merge(args):
                 "HEAD is not the original checkpoint capture. Reconcile before continuing."
             )
         if pr["isDraft"]:
-            output("gh", "pr", "ready", str(number))
+            output("gh", "pr", "ready", str(number), "--repo", repo)
         ready(number, pr)
         if needs_capture:
             if turn.dirty():

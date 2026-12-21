@@ -10,7 +10,7 @@ import json
 import subprocess
 from datetime import datetime
 
-from notebook import notebook_time
+from notebook import github_url, notebook_time
 
 
 def output(*args):
@@ -26,17 +26,38 @@ def output(*args):
     return p.stdout.strip()
 
 
+def private_repo():
+    """Resolve the notebook from origin and reject redirects or public targets."""
+    repo = github_url().removeprefix("https://github.com/")
+    info = json.loads(
+        output("gh", "repo", "view", repo, "--json", "nameWithOwner,isPrivate")
+    )
+    if info.get("nameWithOwner") != repo or info.get("isPrivate") is not True:
+        raise SystemExit("Verify that origin names the private notebook directly.")
+    return repo
+
+
+def verify_pr(repo, number, pr):
+    """Reject a response for another repository or pull request."""
+    if pr.get("url") != f"https://github.com/{repo}/pull/{number}":
+        raise SystemExit("Pull request does not match the notebook origin.")
+    return pr
+
+
 def standing():
     """List open same-repository PRs from main into curated.
 
     Return GitHub records with numbers and URLs so callers can handle zero or multiple
     matches before selecting a checkpoint.
     """
+    repo = private_repo()
     rows = json.loads(
         output(
             "gh",
             "pr",
             "list",
+            "--repo",
+            repo,
             "--base",
             "curated",
             "--head",
@@ -47,7 +68,7 @@ def standing():
             "number,url,isCrossRepository",
         )
     )
-    return [p for p in rows if not p["isCrossRepository"]]
+    return [verify_pr(repo, p["number"], p) for p in rows if not p["isCrossRepository"]]
 
 
 def tag_name(pr):
@@ -87,7 +108,11 @@ def snapshot(number):
         "url,title,createdAt,state,baseRefName,headRefName,isCrossRepository,"
         "headRefOid,baseRefOid,isDraft,mergeCommit,mergeable,statusCheckRollup"
     )
-    return json.loads(output("gh", "pr", "view", str(number), "--json", fields))
+    repo = private_repo()
+    pr = json.loads(
+        output("gh", "pr", "view", str(number), "--repo", repo, "--json", fields)
+    )
+    return verify_pr(repo, number, pr)
 
 
 def inspect(number, manual, complete=False, preparing=False, current=None):
@@ -218,16 +243,7 @@ def inspect(number, manual, complete=False, preparing=False, current=None):
     if not replacements:
         print("Replacement PR pending. Record completion before opening it.")
     for replacement in replacements:
-        info = json.loads(
-            output(
-                "gh",
-                "pr",
-                "view",
-                str(replacement["number"]),
-                "--json",
-                "createdAt,title",
-            )
-        )
+        info = snapshot(replacement["number"])
         print(
             "Replacement",
             replacement["url"],
