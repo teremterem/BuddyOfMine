@@ -7,7 +7,3 @@
 # path = "../last-out"
 # remote = "https://github.com/example/last-out.git"
 # description = "Shared checklist for a volunteer theatre crew."
-
-[last-out]
-path = "../last-out"
-description = "The Lantern’s stage-door checklist (local demo checkout)."
