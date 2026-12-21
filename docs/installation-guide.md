@@ -2,6 +2,13 @@
 
 Use this guide for a fresh install or when a Buddy command fails. For a repair, use only the relevant section and retry the failed step. Skip routine checks.
 
+## Choose your notebook settings
+
+- **Clock.** Buddy uses the computer’s local time zone by default. To keep journal dates, priority lists and checkpoint tags consistent across machines, set the same IANA zone in every environment that runs Buddy, for example `export BUDDY_TIMEZONE=Europe/Paris`. Keep it stable while a checkpoint is open.
+- **GitHub links.** Set `origin` to your notebook’s GitHub HTTPS or SSH URL. Buddy uses it for preservation links and to verify that completed reviews belong to this notebook.
+- **Review notes.** Keep Buddy implementation reviews under `domains/buddy-of-mine/` for automatic archival. To choose another folder under `domains/`, set a relative path such as `export BUDDY_REVIEW_FOLDER=tools/reviews`. Reviews elsewhere follow the ordinary manual procedure.
+- **Other checkouts.** The [registry](../system/repositories.toml) is optional. Each enabled checkout receives a pull and status check at startup. See [connected repositories](../system/scripts/README.md) for local path overrides.
+
 ## Git and Python
 
 Install Git and [uv](https://docs.astral.sh/uv/getting-started/installation/) with your platform’s package manager. Run commands from the affected checkout root. If uv cannot find a compatible Python, update uv through its original installer. Run the following command to let uv select Python according to [pyproject.toml](../pyproject.toml) and install the locked dependencies.
