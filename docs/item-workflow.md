@@ -2,22 +2,22 @@
 
 **TL;DR** Each tracked item has a five-character ID linking its priority entry to its domain context. Organize the priority list around what needs attention and keep the details in the domain note. Sync checks the links and reconciles completion across copies.
 
-An item is something you want to keep in view, even if it has no next action. Organize the Markdown files under `priorities/` as you choose. These priority lists collectively form the priority index. The helper finds entries recursively. Sync creates active Unplanned and Closed independently when needed and removes each when its last item leaves. Other open Markdown lists can be named and organized freely. The [Set aside ritual](../system/rituals/set-aside.md) saves the files directly under `priorities/` and the four standard lists under `priorities/eisenhower/` together and creates fresh lists. Each dated set keeps its own Closed list. Its checked items remain closed until explicitly reopened.
+An item is something you want to keep in view, even if it has no next action. Organize the Markdown files under `priorities/` as you choose. These priority lists collectively form the priority index. The helper finds entries recursively. Sync creates active Unplanned and Closed independently when needed and removes each when its last item leaves. Other open Markdown lists can be named and organized freely. The [Set aside ritual](../system/rituals/set-aside.md) moves the current root files together and creates fresh lists. Each dated set keeps its own Closed list. Its checked items remain closed until explicitly reopened.
 
 Completed BuddyOfMine implementation and review items follow the Buddy-specific cleanup in [Capture](../system/rituals/capture.md). Otherwise Closed keeps completed items and things you explicitly chose to let go of. A deliberately deferred item stays open.
 
 ## Capture and sort
 
-Add new entries at the top of the destination list, including Closed. In a named section, insert before its first item. For a batch, insert the entire block in its original order and preserve the order of existing items. In active Unplanned and Closed, place additions under a single `## YYYY-MM-DD` heading for today in the notebook time zone, newest day first. A reopened item receives its new Unplanned placement date. In other lists the helper places unsectioned additions above the first section heading. When a batch spans several domain notes or separate move commands, check the result against the supplied order before staging.
+Add new entries at the top of the destination list, including Closed. In a named section, insert before its first item. For a batch, insert the entire block in its original order and preserve the order of existing items. In active Unplanned and Closed, place additions under a single `## YYYY-MM-DD` heading for today in Europe/Kyiv, newest day first. A reopened item receives its new Unplanned placement date. In other lists the helper places unsectioned additions above the first section heading. When a batch spans several domain notes or separate move commands, check the result against the supplied order before staging.
 
 When capturing an item the user already placed in a priority list, keep its position. Record its list, section, indentation and neighboring items before sync. Once it has an ID, return the linked checkbox to that spot and verify its backlink and order. Apply this to batches in their original order.
 
 Write a checkbox in the relevant domain note, then run `uv run python system/scripts/items.py sync` from the repository root. Sync gives each new item a permanent ID and puts it in Unplanned with a link to its domain note. An already checked domain item goes into Closed. Sync checks candidate IDs against all indexed IDs and maintained references. It serializes local writers while assigning them.
 
-Each permanent ID has five uppercase letters or digits from `0123456789ABCDEFGHJKMNPQRSTVWXYZ`. Use the ID alone as the label of the final Markdown link on each checkbox. Start the line with `- [ ] ` for open items or `- [x] ` for completed items. The helper accepts leading and trailing whitespace. For example, a reminder to book the return train has the same ID in both places.
+Each permanent ID has five uppercase letters or digits from `0123456789ABCDEFGHJKMNPQRSTVWXYZ`. Use the ID alone as the label of the final Markdown link on each checkbox. Start the line with `- [ ] ` for open items or `- [x] ` for completed items. The helper accepts leading and trailing whitespace. These two links illustrate the same item.
 
-- In `priorities/eisenhower/do-today.md`, `[TR4N7](../../domains/travel/rail/tickets.md)` opens the chosen domain note containing that ID.
-- In the domain note, `[TR4N7](../../../priorities/eisenhower/do-today.md)` opens the list currently holding that ID.
+- In a priority list, `[KS8XN](../domains/work/platform/sdk/sdk-maintenance.md)` opens the chosen domain note containing that ID.
+- In the domain note, `[KS8XN](../priorities/eisenhower/do-today.md)` opens the list currently holding that ID.
 
 Use relative paths from each note. To add context elsewhere, copy the domain-side link with the same ID and run sync to adjust its path. Keep the priority link pointing to one of the matching notes. Sync refreshes every backlink after a move, closure or reopening and repairs the forward link when only one domain note matches. If several notes match and the original destination is gone, choose the destination manually. Never add an HTML comment for the ID.
 

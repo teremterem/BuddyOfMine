@@ -9,8 +9,7 @@ import argparse
 import json
 import subprocess
 from datetime import datetime
-
-from notebook import notebook_time
+from zoneinfo import ZoneInfo
 
 
 def output(*args):
@@ -51,13 +50,15 @@ def standing():
 
 
 def tag_name(pr):
-    """Format the PR creation instant as the notebook’s checkpoint title and tag.
+    """Format the PR creation instant as its Kyiv checkpoint title and tag.
 
     Include the UTC offset in effect at creation so retries across clock changes
     derive the same name.
     """
-    return notebook_time(datetime.fromisoformat(pr["createdAt"])).strftime(
-        "%Y-%m-%dT%H%M%S%z"
+    return (
+        datetime.fromisoformat(pr["createdAt"])
+        .astimezone(ZoneInfo("Europe/Kyiv"))
+        .strftime("%Y-%m-%dT%H%M%S%z")
     )
 
 

@@ -11,10 +11,10 @@ npm install --save-dev --save-exact squinch@latest
 npm exec -- squinch skill .
 ```
 
-Verify the update with a diagram from your notebook. Replace the example path with your own.
+Verify the update against an existing diagram.
 
 ```sh
-uv run python system/scripts/buddy_tools.py check domains/theatre/last-out/checklist.squinch
+uv run python system/scripts/buddy_tools.py check domains/work/tickets/ah-1201/ah-1201-gateway.squinch
 ```
 
 Commit the updated `package.json`, `package-lock.json`, and `.agents/skills/squinch/` together so other checkouts get the same CLI and skill.

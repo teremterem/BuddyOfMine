@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def prose(content):
@@ -39,7 +39,7 @@ def main(root=ROOT):
         folders[:] = [
             name
             for name in folders
-            if name not in {"backstage", "node_modules"}
+            if name not in {"40-BACKSTAGE", "node_modules"}
             and not name.startswith(".")
             and not (Path(directory) / name).is_symlink()
         ]
@@ -72,7 +72,7 @@ def main(root=ROOT):
             except ValueError:
                 errors.append(f"{label}: destination leaves repository: {destination}")
                 continue
-            if "backstage" in relative.parts:
+            if "40-BACKSTAGE" in relative.parts:
                 checked -= 1
                 private_skipped += 1
                 continue  # Never stat, resolve, or open private targets.
@@ -81,9 +81,10 @@ def main(root=ROOT):
                     f"{label}: hidden destination is not checked: {destination}"
                 )
                 continue
-            if relative.parts[:1] == ("archive",) and label.parts[0] not in {
-                "archive",
+            if relative.parts[:1] == ("10-ARCHIVE",) and label.parts[0] not in {
+                "10-ARCHIVE",
                 "journal",
+                "manual-changes",
             }:
                 errors.append(
                     f"{label}: active document links to the archive: {destination}"
@@ -114,7 +115,7 @@ def main(root=ROOT):
     )
     sys.stdout.flush()
     item_status = subprocess.call(
-        [sys.executable, str(root / "system/scripts/items.py"), "check"]
+        [sys.executable, str(root / "scripts/items.py"), "check"]
     )
     return bool(errors or item_status)
 

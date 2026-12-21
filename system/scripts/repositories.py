@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 def registry(root):
-    with (root / "system/repositories.toml").open("rb") as stream:
+    with (root / "repositories.toml").open("rb") as stream:
         entries = tomllib.load(stream)
     local = root / ".cache/repository-paths.toml"
     if local.exists():
@@ -180,7 +180,7 @@ def prepare(names=None, root=Path(".")):
         entries = registry(root)
     except OSError, ValueError, TypeError:
         print(
-            "Connected pulls blocked. Check system/repositories.toml and local path overrides or retry after repair."
+            "Connected pulls blocked. Check repositories.toml and local path overrides or retry after repair."
         )
         return False
     ok = True
