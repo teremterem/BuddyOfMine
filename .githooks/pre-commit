@@ -1,2 +1,2 @@
 #!/bin/sh
-exec uv run --locked python scripts/pre_commit.py
+exec uv run --locked python system/scripts/pre_commit.py

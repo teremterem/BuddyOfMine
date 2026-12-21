@@ -10,8 +10,8 @@ Tell Buddy whether it may publish routine turns automatically or should ask each
 
 - **Clock.** Buddy uses the computer’s local time zone by default. To keep journal dates, priority lists and checkpoint tags consistent across machines, set the same IANA zone in every environment that runs Buddy, for example `export BUDDY_TIMEZONE=Europe/Paris`. Keep it stable while a checkpoint is open.
 - **GitHub links.** Set `origin` to your notebook’s GitHub HTTPS or SSH URL. Buddy uses it for preservation links and to verify that completed reviews belong to this notebook.
-- **Review notes.** Keep Buddy implementation reviews under `30-DOMAINS/buddy-of-mine/` for automatic archival. To choose another folder under `30-DOMAINS/`, set a relative path such as `export BUDDY_REVIEW_FOLDER=tools/reviews`. Reviews elsewhere follow the ordinary manual procedure.
-- **Other checkouts.** The [registry](../repositories.toml) is optional. Each enabled checkout receives a pull and status check at startup. See [connected repositories](../scripts/README.md) for local path overrides.
+- **Review notes.** Keep Buddy implementation reviews under `domains/buddy-of-mine/` for automatic archival. To choose another folder under `domains/`, set a relative path such as `export BUDDY_REVIEW_FOLDER=tools/reviews`. Reviews elsewhere follow the ordinary manual procedure.
+- **Other checkouts.** The [registry](../system/repositories.toml) is optional. Each enabled checkout receives a pull and status check at startup. See [connected repositories](../system/scripts/README.md) for local path overrides.
 
 ## Git and Python
 
@@ -33,10 +33,10 @@ Use your package manager to install Node.js with npm. Choose a release that sati
 
 If no compatible installation is available, Buddy installs the locked packages automatically. npm needs registry access only for packages missing from its cache.
 
-If setup fails, check package access and write permission in the common Git directory, then retry. To verify both tools and print the [Squinch](squinch.md) version, run `uv run python scripts/buddy_tools.py --version`.
+If setup fails, check package access and write permission in the common Git directory, then retry. To verify both tools and print the [Squinch](squinch.md) version, run `uv run python system/scripts/buddy_tools.py --version`.
 
 ## Continue the turn
 
 - If startup failed, reuse the printed `--chat ID`. Keep `--new` only if the new conversation never received an ID.
 - If finish failed before saving state, retry finish with the same journal body and the latest reported turn HEAD.
-- If finish saved state, run `uv run python scripts/turn.py resume --head TURN_HEAD` with the saved HEAD. This avoids a duplicate entry.
+- If finish saved state, run `uv run python system/scripts/turn.py resume --head TURN_HEAD` with the saved HEAD. This avoids a duplicate entry.
