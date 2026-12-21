@@ -16,36 +16,40 @@ import tempfile
 from collections import defaultdict
 from contextlib import closing
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import timedelta
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
-from zoneinfo import ZoneInfo
 
-ROOT = Path(__file__).resolve().parents[1]
-PRIORITIES = Path("20-PRIORITIES")
-DOMAINS = Path("30-DOMAINS")
-CLOSED = PRIORITIES / "90-CLOSED.md"
-UNPLANNED = PRIORITIES / "10-UNPLANNED.md"
+if __package__:
+    from .notebook import notebook_time
+else:
+    from notebook import notebook_time
+
+ROOT = Path(__file__).resolve().parents[2]
+PRIORITIES = Path("priorities")
+DOMAINS = Path("domains")
+CLOSED = PRIORITIES / "closed.md"
+UNPLANNED = PRIORITIES / "unplanned.md"
 SET_ASIDE = PRIORITIES / "set-aside"
 LISTS = {
     UNPLANNED: (
         "Unplanned items",
         "New and reopened items wait here until you choose where they belong.",
     ),
-    PRIORITIES / "20-DO-TODAY.md": (
-        "Do today (aka important AND urgent)",
+    PRIORITIES / "eisenhower/do-today.md": (
+        "Do today (important AND urgent)",
         "Use this list for important, time-sensitive items you intend to act on next.",
     ),
-    PRIORITIES / "30-important.md": (
-        "Important",
+    PRIORITIES / "eisenhower/important.md": (
+        "Important (but NOT urgent)",
         "Keep items here that matter to you and deserve planned time even without an immediate deadline.",
     ),
-    PRIORITIES / "40-urgent.md": (
-        "Urgent",
+    PRIORITIES / "eisenhower/urgent.md": (
+        "Urgent (but NOT important)",
         "Keep items here that need attention soon because a deadline or consequence is approaching.",
     ),
-    PRIORITIES / "50-defer-forever.md": (
-        "Defer forever",
+    PRIORITIES / "eisenhower/will-never-do.md": (
+        "Will never do (NEITHER urgent NOR important)",
         "Keep open items here that you want to remember but have no current intention of scheduling.",
     ),
     CLOSED: (
@@ -56,14 +60,14 @@ LISTS = {
 
 
 def today():
-    """Return the Kyiv calendar date in ISO format for priority list headings."""
-    return datetime.now(ZoneInfo("Europe/Kyiv")).date().isoformat()
+    """Return the notebook calendar date in ISO format for priority list headings."""
+    return notebook_time().date().isoformat()
 
 
 def is_closed(path):
     """Recognize the active Closed list and its counterpart inside each saved set.
 
-    Set aside moves root files to 20-PRIORITIES/set-aside/<set>/ without renaming
+    Set aside moves root files to priorities/set-aside/<set>/ without renaming
     them. Match the parent layout and Closed filename so older and newer set
     names work alike. A custom list elsewhere may use the same filename.
     """
@@ -143,7 +147,7 @@ def read_notes():
                 d
                 for d in sorted(dirs)
                 if not d.startswith(".")
-                and d != "40-BACKSTAGE"
+                and d != "backstage"
                 and (d != "references" or root == PRIORITIES)
                 and not (base / d).is_symlink()
             ]
@@ -250,11 +254,11 @@ def group(records):
         raise ValueError("\n".join(errors))
     for key in sorted(domains.keys() - indexed.keys()):
         raise ValueError(
-            f"{domains[key][0].location()}: {key} missing from 20-PRIORITIES/"
+            f"{domains[key][0].location()}: {key} missing from priorities/"
         )
     for key in sorted(indexed.keys() - domains.keys()):
         raise ValueError(
-            f"{indexed[key].location()}: {key} has no maintained reference under 30-DOMAINS/"
+            f"{indexed[key].location()}: {key} has no maintained reference under domains/"
         )
     return indexed, domains
 
@@ -395,7 +399,7 @@ def update(notes, action, key, destination):
         destination not in original_lengths or is_closed(destination)
     ):
         raise ValueError(
-            "Move destination must be an open Markdown list under 20-PRIORITIES/"
+            "Move destination must be an open Markdown list under priorities/"
         )
     assigned = capture(notes)
     indexed, domains = group(entries(notes))
@@ -478,7 +482,7 @@ def write_note(path, content):
 
 
 def set_aside(notes):
-    """Move top-level priority files into a unique timestamped set and reset lists.
+    """Move top-level files and standard Eisenhower lists into a unique timestamped set and reset lists.
 
     Rebase relative symlinks and Markdown links, keeping item backlinks with their
     saved rows. Validate that the ID set survived and undo completed file operations
@@ -494,14 +498,20 @@ def set_aside(notes):
         for path in PRIORITIES.iterdir()
         if path.is_file() or (path.is_symlink() and not path.is_dir())
     )
-    moment = datetime.now(ZoneInfo("Europe/Kyiv"))
+    matrix = PRIORITIES / "eisenhower"
+    if matrix.is_symlink():
+        raise ValueError(f"Unexpected symlink: {matrix}")
+    sources.extend(
+        path for path in LISTS if path.parent == matrix and os.path.lexists(path)
+    )
+    moment = notebook_time()
     day = moment.date().isoformat()
     while True:
         folder = SET_ASIDE / moment.strftime("%Y-%m-%d-%H%M%S")
         if not os.path.lexists(folder):
             break
         moment += timedelta(seconds=1)
-    moves = {path: folder / path.name for path in sources}
+    moves = {path: folder / path.relative_to(PRIORITIES) for path in sources}
     from material import link_edits, rewrite
 
     incoming = [
@@ -550,6 +560,7 @@ def set_aside(notes):
     created = []
     try:
         for path, target in moves.items():
+            target.parent.mkdir(exist_ok=True)
             path.rename(target)
             moved.append(path)
             if path in symlinks:
@@ -557,6 +568,7 @@ def set_aside(notes):
                 target.symlink_to(symlinks[path][1])
             if path in rewrites:
                 write_note(target, rewrites[path])
+        matrix.mkdir(exist_ok=True)
         for path in LISTS:
             lines = []
             ensure_intro(path, lines)
@@ -585,6 +597,8 @@ def set_aside(notes):
                 moves[path].rename(path)
             if path in originals:
                 path.write_bytes(originals[path])
+        if (folder / "eisenhower").exists():
+            (folder / "eisenhower").rmdir()
         folder.rmdir()
         raise
     print(f"Moved {len(moved)} files to {folder} and created six fresh lists.")

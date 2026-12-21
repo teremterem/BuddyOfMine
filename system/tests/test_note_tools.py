@@ -35,9 +35,7 @@ class NoteToolsTest(unittest.TestCase):
         Path("references").mkdir()
         Path("references/source.md").write_text("[external](missing.md)")
         note = Path("index.md")
-        note.write_text(
-            "[ok](a%20b.md) `[code](missing.md)` [draft](40-BACKSTAGE/x.md)"
-        )
+        note.write_text("[ok](a%20b.md) `[code](missing.md)` [draft](backstage/x.md)")
         with patch.object(subprocess, "call", return_value=0) as items:
             self.assertFalse(check_links(root))
             self.assertIn(
@@ -71,7 +69,7 @@ class NoteToolsTest(unittest.TestCase):
             ["moved", "restored"],
         )
         self.assertNotIn("named.md", report)
-        self.assertNotIn("40-BACKSTAGE", report)
+        self.assertNotIn("backstage", report)
 
     def test_move_rebases_links_and_leaves_examples_alone(self):
         example = "`[example](other.md)`\n~~~\n[x](other.md)\n~~~\n"
@@ -119,7 +117,7 @@ class NoteToolsTest(unittest.TestCase):
             preserve(sha, note, (0, 1))
 
     def test_scope_candidates_exclude_private_and_history(self):
-        for folder in ("guide", "setup", "40-BACKSTAGE", "10-ARCHIVE", "references"):
+        for folder in ("guide", "setup", "backstage", "archive", "references"):
             Path(folder).mkdir(exist_ok=True)
             Path(folder, "copy.md").write_text("same paragraph")
         matches = list(
@@ -128,13 +126,16 @@ class NoteToolsTest(unittest.TestCase):
         self.assertEqual(len(matches), 2)
         self.assertIn("source.md:2 also occurs at setup/copy.md:1", matches)
 
+    @patch.object(
+        discovery, "github_url", lambda: "https://github.com/example/notebook"
+    )
     def test_discovery_summary_labels_the_preservation_commit(self):
         sha = "abcdef0123456789" * 2 + "abcdef01"
         with patch.object(discovery, "git", side_effect=[sha.encode(), b"0", b""]):
             discovery.summary(sha)
-        (summary,) = Path("manual-changes").rglob("*.md")
+        (summary,) = Path("journal/manual-changes").rglob("*.md")
         self.assertIn(
-            f"[Preservation commit {sha[:7]}](https://github.com/teremterem/BuddyOfMine/commit/{sha})",
+            f"[Preservation commit {sha[:7]}](https://github.com/example/notebook/commit/{sha})",
             summary.read_text(),
         )
 

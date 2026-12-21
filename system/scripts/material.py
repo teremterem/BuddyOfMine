@@ -28,7 +28,7 @@ def public_notes():
             d
             for d in dirs
             if not d.startswith(".")
-            and d not in {"40-BACKSTAGE", "references"}
+            and d not in {"backstage", "references"}
             and not (base / d).is_symlink()
         ]
         for name in files:
@@ -99,7 +99,7 @@ def link_edits(moves, retained=()):
     edits = []
     for source in public_notes():
         target = mapped(source, moves)
-        if target.parts[0] == "40-BACKSTAGE" or "references" in target.parts:
+        if target.parts[0] == "backstage" or "references" in target.parts:
             continue
         mapping = (
             moves
@@ -127,8 +127,8 @@ def safe(path):
         raise ValueError(
             "Use an exact repository-relative path without hidden or parent components."
         )
-    if path.parts[0].upper() == "40-BACKSTAGE" and path.parts[0] != "40-BACKSTAGE":
-        raise ValueError("Use the exact private folder name: 40-BACKSTAGE")
+    if path.parts[0].lower() == "backstage" and path.parts[0] != "backstage":
+        raise ValueError("Use the exact private folder name: backstage")
     if any(p.is_symlink() for p in (path, *path.parents)):
         raise ValueError("Select a path without symlink components.")
     return path
@@ -142,7 +142,7 @@ def place(action, source, folder):
     in reverse order and move the source back.
     """
     source = safe(source)
-    private = source.parts[0] == "40-BACKSTAGE"
+    private = source.parts[0] == "backstage"
     if not source.exists():
         raise ValueError("Named source does not exist.")
     if source.is_dir() and (action != "archive" or private):
@@ -152,26 +152,26 @@ def place(action, source, folder):
         if (
             folder is None
             or "references" not in safe(folder).parts
-            or folder.parts[0] == "40-BACKSTAGE"
+            or folder.parts[0] == "backstage"
         ):
             raise ValueError("Choose the intended public references folder.")
         target = folder / source.name
     elif action == "consume":
         if (not private and "references" in source.parts) or (
-            private and re.match(r"^40-BACKSTAGE/\d{4}/\d{2}/\d{2}/", str(source))
+            private and re.match(r"^backstage/\d{4}/\d{2}/\d{2}/", str(source))
         ):
             print("Read named source in place:", source)
             return
-        target = Path("40-BACKSTAGE") / day / source.name
+        target = Path("backstage") / day / source.name
     else:
         target = (
-            Path("40-BACKSTAGE") / day / source.name
+            Path("backstage") / day / source.name
             if private
-            else Path("10-ARCHIVE")
+            else Path("archive")
             / day
             / (
-                source.relative_to("30-DOMAINS")
-                if source.parts[0] == "30-DOMAINS"
+                source.relative_to("domains")
+                if source.parts[0] == "domains"
                 else source
             )
         )
@@ -182,7 +182,7 @@ def place(action, source, folder):
     if (
         os.path.lexists(target)
         or target.is_relative_to(source)
-        or source == Path("40-BACKSTAGE")
+        or source == Path("backstage")
     ):
         report_status("placement", "decision", reason="Collision or overlapping paths")
         raise ValueError("Destination collision or overlapping paths.")
@@ -197,7 +197,7 @@ def place(action, source, folder):
                 raise ValueError("A note changed during link repair.")
             write_note(path, updated)
             saved.append((path, original))
-        subprocess.run([sys.executable, "scripts/check-links.py"], check=True)
+        subprocess.run([sys.executable, "system/scripts/check-links.py"], check=True)
     except OSError, ValueError, subprocess.CalledProcessError:
         for path, original in reversed(saved):
             write_note(path, original)
