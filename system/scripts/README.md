@@ -35,8 +35,8 @@ Use the five-character label of the final link on an item checkbox, such as `TR4
 | Command | When to use it |
 | --- | --- |
 | `uv run python system/scripts/items.py check` | Validate IDs, reciprocal link destinations, ID uniqueness across priority lists, domain coverage, checkbox agreement and the titles and explanations of active Unplanned and Closed when present. Prints the number of IDs on success. Leaves notes unchanged. |
-| `uv run python system/scripts/items.py sync` | After editing domain checkboxes, assign missing IDs, add them to the priority lists and refresh links in both directions. New open items go to Unplanned. Checking an open item in a priority list or a domain note closes it and updates matching checkboxes. |
-| `uv run python system/scripts/items.py move ID priorities/eisenhower/do-today.md` | Move an open item to the top of the named open list. Supply a repository-relative Markdown list under `priorities/`. Use an existing list or the optional `priorities/unplanned.md`. |
+| `uv run python system/scripts/items.py sync` | After editing domain checkboxes, assign missing IDs, add them to the priority lists and refresh links in both directions. New open items go to `priorities/UNPLANNED.md`. Checking an open item in a priority list or a domain note closes it and updates matching checkboxes. |
+| `uv run python system/scripts/items.py move ID priorities/eisenhower/do-today.md` | Move an open item to the top of the named open list. Supply a repository-relative Markdown list under `priorities/`. Use an existing list or the optional `priorities/UNPLANNED.md`. |
 | `uv run python system/scripts/items.py reopen ID` | Return a closed item to Unplanned and uncheck its domain checkboxes. Use this command to reopen an item that is still checked in Closed. |
 
 The checker skips fenced code blocks and reports all checkbox rows missing a valid final ID link with their file and line number. If a priority row has lost its ID, find its existing domain checkbox and restore the matching link. Sync assigns new IDs in the domain note, where it can identify the destination for the priority entry.

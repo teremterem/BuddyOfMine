@@ -29,11 +29,11 @@ ROOT = Path(__file__).resolve().parents[2]
 PRIORITIES = Path("priorities")
 DOMAINS = Path("domains")
 CLOSED = PRIORITIES / "closed.md"
-UNPLANNED = PRIORITIES / "unplanned.md"
+UNPLANNED = PRIORITIES / "UNPLANNED.md"
 SET_ASIDE = PRIORITIES / "set-aside"
 LISTS = {
     UNPLANNED: (
-        "Unplanned items",
+        "Unplanned",
         "New and reopened items wait here until you choose where they belong.",
     ),
     PRIORITIES / "eisenhower/do-today.md": (

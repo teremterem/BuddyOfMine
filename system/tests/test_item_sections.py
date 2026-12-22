@@ -20,6 +20,8 @@ class PrioritySectionsTest(unittest.TestCase):
             items.CLOSED: [],
         }
         assigned = items.update(notes, "sync", None, None)
+        self.assertEqual(items.UNPLANNED, Path("priorities/UNPLANNED.md"))
+        self.assertEqual(notes[items.UNPLANNED][0], "# Unplanned\n")
         (key,) = items.validate(notes)
         self.assertEqual(assigned, [(key, domain, items.UNPLANNED)])
         self.assertEqual(items.update(notes, "sync", None, None), [])
@@ -37,7 +39,7 @@ class PrioritySectionsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "must link"):
             items.validate(notes)
         items.update(notes, "sync", None, None)
-        self.assertIn("unplanned.md)", notes[other][0])
+        self.assertIn("UNPLANNED.md)", notes[other][0])
 
     def test_reports_every_missing_id_even_with_a_duplicate(self):
         priority = items.PRIORITIES / "next.md"
@@ -87,7 +89,7 @@ class PrioritySectionsTest(unittest.TestCase):
             items.PRIORITIES.mkdir()
             items.DOMAINS.mkdir()
             domain = items.DOMAINS / "work.md"
-            intro = "[Current](../priorities/unplanned.md)\n"
+            intro = "[Current](../priorities/UNPLANNED.md)\n"
             domain.write_text(intro + "- [ ] Next\n- [x] Done\n")
             notes = items.read_notes()
             items.update(notes, "sync", None, None)

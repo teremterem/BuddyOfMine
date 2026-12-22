@@ -11,7 +11,7 @@ README.md                       home and domain navigation
 AGENTS.md                       assistant instructions
 archive/YYYY/MM/DD/             archived and removed public material by date
 priorities/                     priority lists, organized as the user chooses
-  unplanned.md                  exists while items await prioritization
+  UNPLANNED.md                  exists while items await prioritization
   eisenhower/do-today.md
   eisenhower/important.md
   eisenhower/urgent.md
