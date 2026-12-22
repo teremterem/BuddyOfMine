@@ -76,8 +76,8 @@ def start(args):
     paths = (
         "AGENTS.md",
         "system/rituals",
-        "docs/structure.md",
-        "docs/item-workflow.md",
+        "system/docs/structure.md",
+        "system/docs/item-workflow.md",
     )
     instructions = git(
         "diff",

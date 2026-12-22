@@ -83,11 +83,7 @@ def identify(sha, notes):
     pairs = []
     for key in changed:
         domain = domains[key]
-        folder = Path(os.environ.get("BUDDY_REVIEW_FOLDER", "buddy-of-mine"))
-        require(folder.parts and not folder.is_absolute() and ".." not in folder.parts)
-        require(
-            len(domain) == 1 and domain[0].path.is_relative_to(items.DOMAINS / folder)
-        )
+        require(len(domain) == 1)
         pair = [index[key], domain[0]]
         verify_pair(prior, pair)
         pairs.append(pair)

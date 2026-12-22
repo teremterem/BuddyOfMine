@@ -16,15 +16,15 @@ Open your notebook in your agent’s workspace. Pick one project and tell Buddy 
 
 > We're adding offline mode because our users often lose reception on trains. Remind me to test what happens when a connection drops halfway through a save.
 
-- [Browse by question](../domains/README.md) to see where Buddy will keep the reasoning behind decisions like this one.
+- [Browse by question](../../domains/README.md) to see where Buddy will keep the reasoning behind decisions like this one.
 - [Follow a task](item-workflow.md) to see how the test gets onto a priority list and how to mark it done.
 
 ## How do I pick up where I left off?
 
 Try asking Buddy “Why did we decide to support offline mode, and what’s left to test?” You can also browse the notebook yourself.
 
-- [Priority lists](../priorities/) show what needs attention. Follow an item’s ID back to its context.
-- [Journal](../journal/) lets you find a conversation by date.
+- [Priority lists](../../priorities/) show what needs attention. Follow an item’s ID back to its context.
+- [Journal](../../journal/) lets you find a conversation by date.
 - [Repository structure](structure.md) shows how the notes, lists and journal fit together.
 
 ## How do I get improvements from the original project?

@@ -6,4 +6,6 @@
 # [last-out]
 # path = "../last-out"
 # remote = "https://github.com/example/last-out.git"
-# description = "Shared checklist for a volunteer theatre crew."
+# description = """\
+# Shared checklist for a volunteer theatre crew.\
+# """

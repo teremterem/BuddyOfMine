@@ -18,8 +18,8 @@ class RegisteredCheckoutsTest(unittest.TestCase):
         self.git(self.root, "init", "-b", "main", str(self.source))
         self.commit(self.source)
         self.git(self.root, "clone", str(self.source), str(self.clone))
-        (self.root / "system").mkdir()
-        (self.root / "system/repositories.toml").write_text(
+        (self.root / "domains").mkdir()
+        (self.root / "domains/repositories.toml").write_text(
             f'[personal]\npath="not-here"\nremote="{self.source.as_posix()}"\n'
             'description="Personal notes"\n'
         )
@@ -54,8 +54,18 @@ class RegisteredCheckoutsTest(unittest.TestCase):
             self.assertEqual(prepare(names, self.root), expected)
         self.assertIn(message, out.getvalue())
 
+    def test_empty_registry_allows_standalone_use(self):
+        (self.root / "domains/repositories.toml").write_text("# No connections\n")
+        self.assertTrue(prepare(None, self.root))
+
+    def test_missing_registry_reports_fixed_location(self):
+        (self.root / "domains/repositories.toml").unlink()
+        self.check(
+            None, False, "Connected pulls blocked. Check domains/repositories.toml"
+        )
+
     def test_startup_pulls_available_checkout_after_missing_one(self):
-        config = self.root / "system/repositories.toml"
+        config = self.root / "domains/repositories.toml"
         second = (
             config.read_text()
             .replace("[personal]", "[second]")

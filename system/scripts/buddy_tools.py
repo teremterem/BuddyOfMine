@@ -101,7 +101,7 @@ def prepare(*, hook=True):
     except (OSError, subprocess.CalledProcessError) as exc:
         raise SystemExit(
             f"Buddy setup failed ({exc}). Check Git, Node.js, npm and package access "
-            "in docs/installation-guide.md, then retry the same step."
+            "in system/docs/installation-guide.md, then retry the same step."
         ) from exc
 
 

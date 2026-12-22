@@ -10,7 +10,6 @@ import os
 import re
 import secrets
 import sqlite3
-import subprocess
 import sys
 import tempfile
 from collections import defaultdict
@@ -29,11 +28,11 @@ ROOT = Path(__file__).resolve().parents[2]
 PRIORITIES = Path("priorities")
 DOMAINS = Path("domains")
 CLOSED = PRIORITIES / "closed.md"
-UNPLANNED = PRIORITIES / "unplanned.md"
+UNPLANNED = PRIORITIES / "UNPLANNED.md"
 SET_ASIDE = PRIORITIES / "set-aside"
 LISTS = {
     UNPLANNED: (
-        "Unplanned items",
+        "Unplanned",
         "New and reopened items wait here until you choose where they belong.",
     ),
     PRIORITIES / "eisenhower/do-today.md": (
@@ -501,11 +500,9 @@ def set_aside(notes):
     matrix = PRIORITIES / "eisenhower"
     if matrix.is_symlink():
         raise ValueError(f"Unexpected symlink: {matrix}")
-    sources.extend(
-        path for path in LISTS if path.parent == matrix and os.path.lexists(path)
-    )
+    reset_lists = [path for path in LISTS if path.parent == matrix]
+    sources.extend(path for path in reset_lists if os.path.lexists(path))
     moment = notebook_time()
-    day = moment.date().isoformat()
     while True:
         folder = SET_ASIDE / moment.strftime("%Y-%m-%d-%H%M%S")
         if not os.path.lexists(folder):
@@ -516,7 +513,7 @@ def set_aside(notes):
 
     incoming = [
         (path, old, new)
-        for path, old, new in link_edits(moves, retained=LISTS)
+        for path, old, new in link_edits(moves, retained=reset_lists)
         if path not in moves.values()
     ]
     # Ordinary links to reset lists stay active. Item links follow the saved rows.
@@ -569,11 +566,9 @@ def set_aside(notes):
             if path in rewrites:
                 write_note(target, rewrites[path])
         matrix.mkdir(exist_ok=True)
-        for path in LISTS:
+        for path in reset_lists:
             lines = []
             ensure_intro(path, lines)
-            if path in (UNPLANNED, CLOSED):
-                lines.extend(["\n", f"## {day}\n"])
             write_note(path, "".join(lines))
             created.append(path)
         for path, old, new in incoming:
@@ -601,47 +596,13 @@ def set_aside(notes):
             (folder / "eisenhower").rmdir()
         folder.rmdir()
         raise
-    print(f"Moved {len(moved)} files to {folder} and created six fresh lists.")
-
-
-def fresh_empty(path, lines):
-    """Determine whether a blank dated list is an intentional reset template.
-
-    Match its exact introduction and date to a saved set. Consult HEAD to distinguish
-    a fresh reset from a previously populated list that just lost its last item.
-    """
-    title, purpose = LISTS[path]
-    match = (
-        re.fullmatch(r"## (\d{4}-\d{2}-\d{2})", lines[-1].strip()) if lines else None
-    )
-    if not match:
-        return False
-    day = match[1]
-    if "".join(lines).strip() != f"# {title}\n\n{purpose}\n\n## {day}":
-        return False
-    snapshots = sorted(SET_ASIDE.glob(f"{day}-[0-9][0-9][0-9][0-9][0-9][0-9]"))
-    if not snapshots:
-        return False
-    # A manual move can leave exactly the blank template. If the snapshot was
-    # already committed and the list held items at HEAD, that list just emptied.
-    snapshot = subprocess.run(
-        ["git", "cat-file", "-e", f"HEAD:{snapshots[-1]}"],
-        check=False,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    if snapshot.returncode:
-        return True
-    prior = subprocess.run(
-        ["git", "show", f"HEAD:{path}"], check=False, capture_output=True, text=True
-    )
-    return not any(BOX.match(line) for line in prior.stdout.splitlines())
+    print(f"Saved priorities in {folder}.")
 
 
 def save_changes(notes, originals):
     """Persist changed buffers after checking their originals against disk.
 
-    Remove empty generated lists unless protected as fresh templates. Preserve custom
+    Remove empty generated lists. Preserve custom
     text, refuse reference edits and restore earlier writes on an I/O failure.
     """
     contents = {path: "".join(lines) for path, lines in notes.items()}
@@ -657,12 +618,7 @@ def save_changes(notes, originals):
             for line in lines
         ):
             continue
-        if (
-            not originals[path]
-            or originals[path] != contents[path]
-            or not fresh_empty(path, lines)
-        ):
-            contents[path] = None
+        contents[path] = None
     changes = {
         path: value for path, value in contents.items() if value != originals[path]
     }
