@@ -34,7 +34,7 @@ system/scripts/                 portable mechanical helpers
 .githooks/                      versioned Git hooks
 ```
 
-After [Set aside](../rituals/set-aside.md), empty Unplanned and Closed templates are available for manual planning. Empty folders are unnecessary. Python scaffolding at the root is incidental; reading notes requires no Python installation. Run the helper scripts with `uv run python`. They use the Python standard library. Ordinary paths use lowercase kebab-case; conventional infrastructure names are retained.
+Empty folders are unnecessary. Python scaffolding at the root is incidental; reading notes requires no Python installation. Run the helper scripts with `uv run python`. They use the Python standard library. Ordinary paths use lowercase kebab-case; conventional infrastructure names are retained.
 
 ## Working notes
 

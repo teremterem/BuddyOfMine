@@ -80,7 +80,7 @@ class PrioritySectionsTest(unittest.TestCase):
         self.assertEqual(row.link, "[ABC12](x.md)")
         self.assertTrue(row.checked)
 
-    def test_set_aside_preserves_ordinary_links(self):
+    def test_set_aside_lists_and_links(self):
         with (
             tempfile.TemporaryDirectory() as folder,
             contextlib.chdir(folder),
@@ -89,7 +89,10 @@ class PrioritySectionsTest(unittest.TestCase):
             items.PRIORITIES.mkdir()
             items.DOMAINS.mkdir()
             domain = items.DOMAINS / "work.md"
-            intro = "[Current](../priorities/UNPLANNED.md)\n"
+            intro = "[Current](../priorities/eisenhower/do-today.md)\n"
+            intro += (
+                "[Inbox](../priorities/UNPLANNED.md) [Done](../priorities/closed.md)\n"
+            )
             domain.write_text(intro + "- [ ] Next\n- [x] Done\n")
             notes = items.read_notes()
             items.update(notes, "sync", None, None)
@@ -112,21 +115,66 @@ class PrioritySectionsTest(unittest.TestCase):
             self.assertTrue(custom.exists())
             for path in items.LISTS:
                 with self.subTest(path=path):
-                    headings = [
-                        line
-                        for line in path.read_text().splitlines()
-                        if line.startswith("## ")
-                    ]
-                    expected = (
-                        [f"## {items.today()}"]
-                        if path in (items.UNPLANNED, items.CLOSED)
-                        else []
-                    )
-                    self.assertEqual(headings, expected)
-            self.assertTrue((items.PRIORITIES / "eisenhower/do-today.md").is_file())
-            self.assertTrue(domain.read_text().startswith(intro))
-            self.assertEqual(domain.read_text().count("/set-aside/"), 3)
+                    if path in (items.UNPLANNED, items.CLOSED):
+                        self.assertFalse(path.exists())
+                        target = saved.parent.parent / path.name
+                        self.assertTrue(target.is_file())
+                        self.assertIn(f"(../{target})", domain.read_text())
+                    else:
+                        self.assertEqual(
+                            path.read_text().splitlines(),
+                            [f"# {items.LISTS[path][0]}", "", items.LISTS[path][1]],
+                        )
+            self.assertTrue(domain.read_text().startswith(intro.splitlines()[0]))
             self.assertEqual(len(items.validate(items.read_notes())), 3)
+
+    def test_sync_removes_old_reset_templates_but_keeps_custom_notes(self):
+        with tempfile.TemporaryDirectory() as folder, contextlib.chdir(folder):
+            items.PRIORITIES.mkdir()
+            items.DOMAINS.mkdir()
+            (items.SET_ASIDE / "2026-12-22-120000").mkdir(parents=True)
+            for path in (items.UNPLANNED, items.CLOSED):
+                title, purpose = items.LISTS[path]
+                path.write_text(f"# {title}\n\n{purpose}\n\n## 2026-12-22\n")
+            with items.CLOSED.open("a") as stream:
+                stream.write("Keep this note.\n")
+            notes = items.read_notes()
+            originals = {p: "".join(lines) for p, lines in notes.items()}
+            items.update(notes, "sync", None, None)
+            items.save_changes(notes, originals)
+            self.assertFalse(items.UNPLANNED.exists())
+            self.assertEqual(items.CLOSED.read_text(), originals[items.CLOSED])
+
+    def test_first_item_after_reset(self):
+        for checked, target, absent in (
+            (" ", items.UNPLANNED, items.CLOSED),
+            ("x", items.CLOSED, items.UNPLANNED),
+        ):
+            with (
+                self.subTest(target=target),
+                tempfile.TemporaryDirectory() as folder,
+                contextlib.chdir(folder),
+                patch.object(
+                    sys, "path", [str(items.ROOT / "system/scripts"), *sys.path]
+                ),
+            ):
+                items.PRIORITIES.mkdir()
+                items.DOMAINS.mkdir()
+                items.set_aside(items.read_notes())
+                self.assertFalse(target.exists())
+                self.assertFalse(absent.exists())
+                domain = items.DOMAINS / "work.md"
+                domain.write_text(f"- [{checked}] First item\n")
+                notes = items.read_notes()
+                originals = {
+                    p: "".join(lines) if p.exists() else None
+                    for p, lines in notes.items()
+                }
+                items.update(notes, "sync", None, None)
+                items.save_changes(notes, originals)
+                self.assertFalse(absent.exists())
+                self.assertIn(f"## {items.today()}\n", target.read_text())
+                self.assertEqual(len(items.validate(items.read_notes())), 1)
 
     def test_close_move_and_reopen(self):
         source = Path("priorities/do-now.md")
