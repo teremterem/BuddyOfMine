@@ -80,7 +80,9 @@ If a previous finish or unpublished edit remains, recover it in the printed chec
 
 ### Connected repositories
 
-Every turn, `start` runs plain `git pull` in each checkout listed in the [registry](../repositories.toml). Git uses the checkout’s own configuration. Each report starts with the checkout name and pull outcome. A nonzero exit prints `pull FAILED` and the exit code. A checkout where Git could not run shows `pull blocked`. After each pull attempt, including a failure, the helper runs `git status --porcelain=v2 --branch --ahead-behind --untracked-files=normal --ignore-submodules=none -z`. It prints Git’s branch headers and lists the change categories present, without paths. A clean status describes local files only. A failed status check is reported separately and does not change the pull result. Missing checkouts cannot provide status.
+Keep the [registry](../../domains/repositories.toml) at `domains/repositories.toml`. An empty or commented file means no connections. A missing file blocks connected pulls and startup reports the expected location.
+
+Every turn, `start` runs plain `git pull` in each registered checkout. Git uses the checkout’s own configuration. Each report starts with the checkout name and pull outcome. A nonzero exit prints `pull FAILED` and the exit code. A checkout where Git could not run shows `pull blocked`. After each pull attempt, including a failure, the helper runs `git status --porcelain=v2 --branch --ahead-behind --untracked-files=normal --ignore-submodules=none -z`. It prints Git’s branch headers and lists the change categories present, without paths. A clean status describes local files only. A failed status check is reported separately and does not change the pull result. Missing checkouts cannot provide status.
 
 In the first chat update after startup, put the regular BuddyOfMine checkout first in the repository list. Use the verified main pull result or report the actual failure, skip or uncertainty. If local edits prevent the pull, say so. The later clean HEAD message describes the chat worktree. Connected repository setup runs after Buddy’s startup attempt, including when Buddy needs a decision. Keep Buddy out of the registry to avoid a duplicate pull.
 
@@ -144,7 +146,7 @@ Keep summary links and item IDs in ordinary output. Use ordinary handling for an
 
 ## Notebook settings
 
-[notebook.py](notebook.py) supplies the clock and GitHub URLs for preservation records. Set `BUDDY_TIMEZONE` to use a consistent clock across devices. Review archival checks both the GitHub project on `origin` and the folder under `domains/` selected by `BUDDY_REVIEW_FOLDER` (default `buddy-of-mine`). See the [installation guide](../docs/installation-guide.md) for examples.
+[notebook.py](notebook.py) supplies the clock and GitHub URLs for preservation records. Set `BUDDY_TIMEZONE` to use a consistent clock across devices. See the [installation guide](../docs/installation-guide.md) for examples.
 
 ## Ritual helpers
 
@@ -159,7 +161,7 @@ Run the following from the repository root with `uv run python`. GitHub reports 
 | `system/scripts/discovery.py comments` | List eligible inline and blockquote comment locations during comment pickup. |
 | `system/scripts/checkpoint.py [NUMBER] --merge --head TURN_HEAD --model "MODEL"` | Only for an explicit [checkpoint merge](../rituals/merge-checkpoint.md). Read the journal body from stdin in a clean chat checkout. Verify refs and tag, mark ready, capture once, poll readiness, stop on feedback, merge at the pushed revision and run completion. Retry with the printed original number, original turn HEAD and model. See the ritual for recovery after a pause. |
 | `system/scripts/checkpoint.py NUMBER --complete --model "MODEL"` | After a requested regular merge, verify and tag the result, check trees, synchronize matching history, record completion and open or reuse the timestamped draft. Repeating the command checks the journal and resumes pending writes. When main already contains curated, later changes on main require no reverse review. Timings cover each post-merge phase. Recovery looks for checkpoint records in committed journal entries and skips summaries under `journal/manual-changes/`. |
-| `system/scripts/retire_review.py COMMIT` | Immediately after preserve, validate all newly checked Buddy reviews together, archive each matching pair and write one manual summary. Checks can span files and both copies. Mixed or ambiguous changes use ordinary handling. |
+| `system/scripts/retire_review.py COMMIT` | Immediately after preserve, validate all newly checked Buddy reviews together, archive each matching pair and write one manual summary. Each review must have one matching copy in any maintained domain note and one in the priority lists. The PR and commit links must point to the GitHub project on `origin`. Either or both copies can be checked. Mixed or ambiguous changes use ordinary handling. |
 | `system/scripts/checkpoint.py [NUMBER]` | Report standing or selected checkpoint status, title, checks and post-merge evidence. Check ancestry before comparing trees. Use `NUMBER --manual` after a user merge. Fetch both branches before checking historical commits. |
 | `system/scripts/material.py archive SOURCE` | Place the selected material under its dated archive and repair affected links. |
 | `system/scripts/material.py consume SOURCE` | Return the authorized read-in-place path or move the named file to dated backstage. |

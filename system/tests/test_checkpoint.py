@@ -43,7 +43,6 @@ class CheckpointTest(unittest.TestCase):
             patch.dict(
                 os.environ,
                 BUDDY_TIMEZONE="Etc/GMT-2",
-                BUDDY_REVIEW_FOLDER="tools/reviews",
             )
         )
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -245,9 +244,14 @@ class CheckpointTest(unittest.TestCase):
             retire_review.retire(git("rev-parse", "HEAD"))
         self.assertFalse(Path("archive").exists())
 
-    def test_review(self):
+    def test_review_in_nested_domain(self):
+        self.check_review(Path("domains/tools/reviews/example.md"))
+
+    def test_review_at_domain_root(self):
+        self.check_review(Path("domains/example.md"))
+
+    def check_review(self, domain):
         items = retire_review.items
-        domain = Path("domains/tools/reviews/example.md")
         domain.parent.mkdir(parents=True)
         index = items.UNPLANNED
         index.parent.mkdir()

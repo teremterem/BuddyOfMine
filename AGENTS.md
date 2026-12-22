@@ -2,7 +2,7 @@
 
 All repository workflow instructions below apply only to BuddyOfMine. This includes the rules for main, worktrees, local edits, commits, publication and recovery.
 
-For [connected repositories](system/repositories.toml), [startup](system/scripts/README.md) runs plain `git pull` then `git status` in each checkout every turn. In the first chat update after startup on every turn, start one repository list with the regular BuddyOfMine checkout. Report its own pull outcome and local state, even if skipped or unknown. Never infer them from the detached chat worktree. Follow with one brief bullet per registry entry in registry order, including successful, failed and unavailable checkouts. Never filter or group entries. Use Markdown bold for every repository name in chat status reports, including BuddyOfMine. Show the pull outcome and brief local status when known. Keep the detailed output for the agent. A missing connected checkout is expected across computers. Mention it only in its ordinary startup bullet, without an attention cue, recovery options or a prompt. Give practical options for actual blockers. Local changes alone require no prompt or action. Otherwise follow the harness’s normal behavior and each repository’s own instructions.
+For [connected repositories](domains/repositories.toml), [startup](system/scripts/README.md) runs plain `git pull` then `git status` in each checkout every turn. In the first chat update after startup on every turn, start one repository list with the regular BuddyOfMine checkout. Report its own pull outcome and local state, even if skipped or unknown. Never infer them from the detached chat worktree. Follow with one brief bullet per registry entry in registry order, including successful, failed and unavailable checkouts. Never filter or group entries. Use Markdown bold for every repository name in chat status reports, including BuddyOfMine. Show the pull outcome and brief local status when known. Keep the detailed output for the agent. A missing connected checkout is expected across computers. Mention it only in its ordinary startup bullet, without an attention cue, recovery options or a prompt. Give practical options for actual blockers. Local changes alone require no prompt or action. Otherwise follow the harness’s normal behavior and each repository’s own instructions.
 
 ## BuddyOfMine only
 
@@ -34,7 +34,7 @@ When a note or chat response groups several distinct facts, questions, or refere
 
 In maintained notes and chat responses, give every distinct to-do its own bulleted Markdown task checkbox, even when the action was first mentioned in prose. Use `- [ ]` for an unfinished item and `- [x]` for a completed item. Mark completion only when supported by the user's report or other evidence; keep uncertain status explicit.
 
-After carrying out a request, check existing items and to-dos for exact matches to the work accomplished. Check each completed item. Add a user-review item for every implementation commit that adds, edits, renames, moves or removes repository instructions, scripts or Buddy’s own documentation. Use [Capture, step 7](system/rituals/capture.md) to identify qualifying paths. Changes confined to priorities, domains, archives, journals and manual change summaries never trigger an implementation review, even for Buddy project READMEs or setup notes. Link each required review to the PR and its specific implementation commit. For an authorized tracked-item deletion, remove the matching entry in the priority lists and orphaned IDs as described in the [item workflow](system/docs/item-workflow.md). Preserve substantive public deletions through [Preserve deleted material](system/rituals/preserve-deleted-material.md).
+After carrying out a request, check existing items and to-dos for exact matches to the work accomplished. Check each completed item. Add one user-review item per commit that changes Buddy itself. Follow [Capture, step 7](system/rituals/capture.md) to link it to the PR and the implementation commit. For an authorized tracked-item deletion, remove the matching entry in the priority lists and orphaned IDs as described in the [item workflow](system/docs/item-workflow.md). Preserve substantive public deletions through [Preserve deleted material](system/rituals/preserve-deleted-material.md).
 
 Respect the mode of the conversation: discussion is not automatically an instruction to implement or reorganize. When capturing notes, preserve the user's meaning, distinguish their statements from assistant suggestions, and retain uncertainty. Do not diagnose the user or treat speculative interpretations as established facts.
 
@@ -86,7 +86,13 @@ Keep links in active documents pointed to current material. Only journal entries
 
 Use the [notebook time zone](system/docs/installation-guide.md) for all dates and timestamps. Use the same repository-root `archive/YYYY/MM/DD/` folder for public material archived or removed on the same notebook day, including superseded references.
 
-The repository instructions comprise this file, the procedures in [Rituals](system/rituals/), the [repository structure guide](system/docs/structure.md), and the [item workflow guide](system/docs/item-workflow.md). For edits to any of them, follow [Maintain Buddy](system/rituals/maintain-buddy.md); the agent may suggest this ritual, but edits require user authorization.
+## Changes to Buddy itself
+
+Every repository path counts as Buddy implementation except paths under the root folders `domains/`, `priorities/`, `journal/`, `archive/` and `backstage/`. Apply this rule to both ends of a move or rename. All separate access and editing restrictions still apply.
+
+Use [Maintain Buddy](system/rituals/maintain-buddy.md) for implementation changes, including repository skills, tests and configuration. The user must authorize the specific change. Running an existing skill or helper grants no permission to edit it. Review of the published result is separate.
+
+Register a checkout only when the user requests a connection. Mentioning a project in a note does not authorize automatic pulls.
 
 ## Rituals
 
@@ -105,7 +111,7 @@ Use this table to select the procedures for the current turn. Consult only match
 | The user explicitly asks to consume specified material on this occasion. | [Consume](system/rituals/consume.md) |
 | The user asks to keep a specified file as a reference. | [Keep as a reference](system/rituals/keep-as-a-reference.md) |
 | The user asks in one request to consume a specified backstage file and keep that same file as a reference. | [Consume and keep as a reference](system/rituals/consume-and-keep-as-a-reference.md) |
-| Change Buddy’s instructions, scripts, tests or documentation, or propose an instruction change. Instruction edits require user authorization. | [Maintain Buddy](system/rituals/maintain-buddy.md) |
+| Change Buddy itself or propose an instruction change. | [Maintain Buddy](system/rituals/maintain-buddy.md) |
 | The user says “pick up my file comments” or explicitly asks to address comments left in the notes, or the uncommitted changes ritual finds an eligible new or edited comment. | [Pick up file comments](system/rituals/pick-up-file-comments.md) |
 | The user asks to resolve or address comments on the standing PR, including submission of their pending review as written under standing permission. | [Resolve comments](system/rituals/resolve-comments.md) |
 | The user invokes “merge a checkpoint” or, for the standing PR, “create a checkpoint,” “merge the checkpoint,” “merge the PR,” or “close the PR.” Only close without merging when explicitly requested. | [Merge a checkpoint](system/rituals/merge-checkpoint.md) |

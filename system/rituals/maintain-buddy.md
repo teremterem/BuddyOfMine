@@ -2,13 +2,13 @@
 
 [Chat guidance](../../AGENTS.md) applies. Ask only for missing authorization. Continue independent work and leave routine review links unmarked.
 
-Use this ritual when proposing instruction changes or changing Buddy’s instructions, scripts, tests or documentation. Editing personal notes and running existing helpers are ordinary work. For a completed review alone, use only the cleanup section. Use the current turn’s [Capture](capture.md) start and finish once.
+Use this ritual when proposing instruction changes or changing Buddy itself. Editing personal notes and running existing helpers are ordinary work. For a completed review alone, use only the cleanup section. Use the current turn’s [Capture](capture.md) start and finish once.
 
 ## Scope and authorization
 
-1. Identify the problem and the intended change. For edits to [AGENTS.md](../../AGENTS.md), [rituals](./), the [structure guide](../docs/structure.md) or the [item workflow](../docs/item-workflow.md), read the current instructions and check whether the request already authorizes the specific edit. This includes a requested change in a PR comment handled through [Resolve comments](resolve-comments.md). The agent may suggest an instruction change. The next two steps apply only to instructions.
+1. Apply [AGENTS.md — Changes to Buddy itself](../../AGENTS.md) to the intended paths. Read the affected material and check whether the request authorizes the specific implementation change. This includes a requested change in a PR comment handled through [Resolve comments](resolve-comments.md).
 2. Explain what would change and why in plain language, normally in the invoking chat. Do not reproduce verbatim instruction chunks or imitate a diff. Use a separate proposal note in the relevant project folder under `domains/` when the user requests one, when a deferred decision needs a dedicated place to resume, or when related changes or alternatives benefit from a coherent document the user can review or comment on. A small proposal explainable in the current chat does not need a separate file.
-3. Obtain permission before editing any of these instructions unless the existing request already supplies it. Do not ask again for an already-authorized change. If permission is pending, capture the proposal and continue independent work; do not treat silence as permission or extend approval to unrelated instruction changes.
+3. Obtain permission before making any implementation change unless the existing request already supplies it. Do not ask again for an already-authorized change. If permission is pending, capture the proposal and continue independent work; do not treat silence as permission or extend approval to unrelated changes.
 
 ## Implementation and verification
 
@@ -25,4 +25,4 @@ Use this ritual when proposing instruction changes or changing Buddy’s instruc
 
 ## Finish and review
 
-Run `uv run python system/scripts/check-links.py` and public whitespace checks before committing. Return to [Capture](capture.md) for the journal, commit and push. Apply the path rules in step 7 before creating a [review item](../scripts/README.md). When a review is required, verify it and give the user the numbered PR link and its commit diff link. Permission to edit instructions does not establish approval of their final wording. Leave the review open until the user completes it. Do not merge the PR as part of maintenance. When handling PR comments, resume the reply and resolution steps in [Resolve comments](resolve-comments.md).
+Run `uv run python system/scripts/check-links.py` and public whitespace checks before committing. Return to [Capture](capture.md) for the journal, commit and push. Apply the path rules in step 7 before creating a [review item](../scripts/README.md). When a review is required, verify it and give the user the numbered PR link and its commit diff link. Permission to implement a change does not establish approval of the result. Leave the review open until the user completes it. Do not merge the PR as part of maintenance. When handling PR comments, resume the reply and resolution steps in [Resolve comments](resolve-comments.md).

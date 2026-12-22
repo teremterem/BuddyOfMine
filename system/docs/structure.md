@@ -19,6 +19,7 @@ priorities/                     priority lists, organized as the user chooses
   closed.md                     holds completed items and their reserved IDs
   set-aside/                    saved priority lists
 domains/                        current subject notes and item references
+  repositories.toml             fixed location for the connected checkout registry
 backstage/                      private drafting space
   YYYY/MM/DD/                   consumed or archived private material by date
 journal/YYYY/MM/DD.md           conversation records with timestamps
@@ -27,7 +28,6 @@ system/docs/                    setup and repository guides
   glossary.md                   shared vocabulary
   item-workflow.md              tracking and prioritizing items
   structure.md                  this guide
-system/repositories.toml        connected checkout registry
 system/tests/                   automated tests
 system/rituals/                 procedures loaded for the relevant operation
 system/scripts/                 portable mechanical helpers
