@@ -40,8 +40,8 @@ class WorkflowTest(unittest.TestCase):
             (args,) = [
                 call.args for call in git.call_args_list if call.args[0] == command
             ]
-            self.assertIn("docs/structure.md", args)
-            self.assertIn("docs/item-workflow.md", args)
+            self.assertIn("system/docs/structure.md", args)
+            self.assertIn("system/docs/item-workflow.md", args)
 
     def test_review_reuses_id_and_extends_both_copies(self):
         note = items.DOMAINS / "project.md"

@@ -1,6 +1,6 @@
 # BuddyOfMine
 
-> ## 👋 New here? [Start with the human guide](docs/start-here.md) 📖
+> ## 👋 New here? [Start with the human guide](system/docs/start-here.md) 📖
 >
 > Build software with your AI agent in connected repositories. Buddy keeps your project knowledge, decisions and priorities ready for your next chat.
 
@@ -15,15 +15,15 @@
 ## How does Buddy organize material?
 
 - [Find a subject](system/rituals/find-a-subject.md) explains how Buddy follows related notes and checks a possible match.
-- [Repository structure](docs/structure.md) explains where notes belong and how folder guides connect them.
-- [Item workflow](docs/item-workflow.md) covers capturing, prioritizing, closing and reopening items.
-- [Attention cues and choices](docs/attention-cues.md) explains when Buddy asks for a decision, reports a blocker or gives a warning.
-- [Glossary](docs/glossary.md) defines the terms used in these guides.
+- [Repository structure](system/docs/structure.md) explains where notes belong and how folder guides connect them.
+- [Item workflow](system/docs/item-workflow.md) covers capturing, prioritizing, closing and reopening items.
+- [Attention cues and choices](system/docs/attention-cues.md) explains when Buddy asks for a decision, reports a blocker or gives a warning.
+- [Glossary](system/docs/glossary.md) defines the terms used in these guides.
 
 ## How do I set up or maintain Buddy?
 
-- [Install or repair Buddy’s environment](docs/installation-guide.md) covers prerequisites, dependencies and Git hooks.
-- [Install or update Squinch](docs/squinch.md) covers the diagram tool and its agent skill.
-- [Convert WebVTT captions](docs/webvtt.md)
+- [Install or repair Buddy’s environment](system/docs/installation-guide.md) covers prerequisites, dependencies and Git hooks.
+- [Install or update Squinch](system/docs/squinch.md) covers the diagram tool and its agent skill.
+- [Convert WebVTT captions](system/docs/webvtt.md)
 - [Agent instructions and rituals](AGENTS.md) list the standing rules and which procedure applies to each request.
 - [Scripts guide](system/scripts/README.md) explains how to run the repository helpers and checks.

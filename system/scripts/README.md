@@ -6,7 +6,7 @@ Run these commands from the repository root with `uv` installed. The prefix `uv 
 
 ## Which repository receives checkpoint operations?
 
-Checkpoint, feedback and implementation review helpers derive the repository from `origin`. They verify its exact name and private visibility with GitHub CLI and target it explicitly. A redirect, public repository or mismatched PR stops the operation. Check the [notebook destination](../../docs/setup-for-agent.md) and GitHub access before retrying. Run `uv run python system/scripts/checkpoint.py` without mutation flags to inspect a standing draft.
+Checkpoint, feedback and implementation review helpers derive the repository from `origin`. They verify its exact name and private visibility with GitHub CLI and target it explicitly. A redirect, public repository or mismatched PR stops the operation. Check the [notebook destination](../docs/setup-for-agent.md) and GitHub access before retrying. Run `uv run python system/scripts/checkpoint.py` without mutation flags to inspect a standing draft.
 
 ## check-links.py
 
@@ -41,13 +41,13 @@ Use the five-character label of the final link on an item checkbox, such as `TR4
 
 The checker skips fenced code blocks and reports all checkbox rows missing a valid final ID link with their file and line number. If a priority row has lost its ID, find its existing domain checkbox and restore the matching link. Sync assigns new IDs in the domain note, where it can identify the destination for the priority entry.
 
-Sync, move and reopen also reconcile pending checkbox changes, create Unplanned or Closed as needed with its introduction, group additions under today’s date, and remove the list when its last item leaves. Run `uv run python system/scripts/items.py set-aside` for the [Set aside ritual](../rituals/set-aside.md). The saved set keeps the four standard Eisenhower lists under `eisenhower/` alongside the files from the priorities root. Other nested files stay in place. Review the resulting notes before committing. See the [item workflow](../../docs/item-workflow.md) for the priority list conventions.
+Sync, move and reopen also reconcile pending checkbox changes, create Unplanned or Closed as needed with its introduction, group additions under today’s date, and remove the list when its last item leaves. Run `uv run python system/scripts/items.py set-aside` for the [Set aside ritual](../rituals/set-aside.md). The saved set keeps the four standard Eisenhower lists under `eisenhower/` alongside the files from the priorities root. Other nested files stay in place. Review the resulting notes before committing. See the [item workflow](../docs/item-workflow.md) for the priority list conventions.
 
 ## turn.py
 
 Start from the regular or attached Buddy root and use the printed detached worktree for the rest of the turn, with access to the Git remote `origin`. Use `-h` or `--help` after the script name or any subcommand. The arguments shown for each subcommand are required. Replace `TURN_HEAD` and `MODEL` below with actual values.
 
-Follow the [ordinary turn workflow and transient exchange criteria](../rituals/capture.md). Both paths use the same start and finish commands. A clean start prints a fingerprint of the committed instructions in `AGENTS.md`, `system/rituals/`, `docs/structure.md` and `docs/item-workflow.md` so a chat can reuse previously read procedures across unrelated commits.
+Follow the [ordinary turn workflow and transient exchange criteria](../rituals/capture.md). Both paths use the same start and finish commands. A clean start prints a fingerprint of the committed instructions in `AGENTS.md`, `system/rituals/`, `system/docs/structure.md` and `system/docs/item-workflow.md` so a chat can reuse previously read procedures across unrelated commits.
 
 Start and finish print timestamps in the notebook time zone and elapsed seconds. Compare the timestamps for the interval between helper invocations, including work in between. Use chat timestamps when available for the full request-to-reply interval. Compare similar clean turns separately from checkpoints and retries. Start and finish pull the regular checkout only on `main`. The detached checkout fetches remote main independently. Journal formatting, item sync, commit and push are part of finish. Commit includes the hook, which reports staged validation separately. The checker streams eligible index blobs through one Git batch process before checking the entire public snapshot.
 
@@ -74,7 +74,7 @@ After successful startup, the [Capture](../rituals/capture.md) reminder shows th
 
 Startup calls [buddy_tools.py](buddy_tools.py) in the detached checkout before validation, including pickup of a preserved commit. It sets an unset Git hook path to `.githooks` and stops if a custom setting conflicts. Finish checks again after advancing. The hook and journal use the same Prettier with the current checkout’s formatting configuration.
 
-Each clone stores tools under its common Git directory in `buddy/tools`. The cache key covers both npm manifests, Node version, operating system and architecture. A file lock serializes setup across chats. On a miss or missing executable, Buddy runs `npm ci` in a temporary folder with development dependencies included and lifecycle scripts disabled, verifies both pinned versions and publishes the complete directory by rename. A changed key leaves other chats’ versions available. If a command fails because of the environment, follow [Install or repair Buddy’s environment](../../docs/installation-guide.md) in the affected checkout and resume the failed step.
+Each clone stores tools under its common Git directory in `buddy/tools`. The cache key covers both npm manifests, Node version, operating system and architecture. A file lock serializes setup across chats. On a miss or missing executable, Buddy runs `npm ci` in a temporary folder with development dependencies included and lifecycle scripts disabled, verifies both pinned versions and publishes the complete directory by rename. A changed key leaves other chats’ versions available. If a command fails because of the environment, follow [Install or repair Buddy’s environment](../docs/installation-guide.md) in the affected checkout and resume the failed step.
 
 If a previous finish or unpublished edit remains, recover it in the printed checkout before reuse. See [startup and publication recovery](../rituals/recover-from-a-failed-pull.md). Keep worktrees until all work has been verified on remote main.
 
@@ -118,7 +118,7 @@ EOF_JOURNAL
 
 ### What does the formatting hook do?
 
-The repository’s pre-commit hook formats staged Markdown with Prettier, applies Ruff’s safe lint fixes to staged Python, formats it, and checks it for remaining lint findings. It then validates links, items and whitespace. The hook launches `uv run --locked python system/scripts/pre_commit.py`. With no arguments the script gets paths and staged contents from the Git index. It updates only the formatted blobs in the index and applies the formatting patch to working files when it fits. If unstaged edits overlap, the formatted version stays staged and the working files are left alone. For manual commits outside the detached worktree, follow [checkout setup](../../docs/installation-guide.md).
+The repository’s pre-commit hook formats staged Markdown with Prettier, applies Ruff’s safe lint fixes to staged Python, formats it, and checks it for remaining lint findings. It then validates links, items and whitespace. The hook launches `uv run --locked python system/scripts/pre_commit.py`. With no arguments the script gets paths and staged contents from the Git index. It updates only the formatted blobs in the index and applies the formatting patch to working files when it fits. If unstaged edits overlap, the formatted version stays staged and the working files are left alone. For manual commits outside the detached worktree, follow [checkout setup](../docs/installation-guide.md).
 
 Both entry points use the same Python function and the shared tools with the active checkout’s formatting configuration. Git supplies NUL-delimited paths, modes and content IDs, so names with spaces or newlines need no quoting or manual transcription. Renames count as a deletion and an addition. Deleted paths have no contents to format, but the snapshot check still catches broken links. Reading the saved blobs keeps later edits out of the formatter. The temporary index lets the checker see fixes alongside unchanged files without creating another repository or moving HEAD. A conflicting patch leaves the chat files untouched and reports a failure.
 
@@ -144,7 +144,7 @@ Keep summary links and item IDs in ordinary output. Use ordinary handling for an
 
 ## Notebook settings
 
-[notebook.py](notebook.py) supplies the clock and GitHub URLs for preservation records. Set `BUDDY_TIMEZONE` to use a consistent clock across devices. Review archival checks both the GitHub project on `origin` and the folder under `domains/` selected by `BUDDY_REVIEW_FOLDER` (default `buddy-of-mine`). See the [installation guide](../../docs/installation-guide.md) for examples.
+[notebook.py](notebook.py) supplies the clock and GitHub URLs for preservation records. Set `BUDDY_TIMEZONE` to use a consistent clock across devices. Review archival checks both the GitHub project on `origin` and the folder under `domains/` selected by `BUDDY_REVIEW_FOLDER` (default `buddy-of-mine`). See the [installation guide](../docs/installation-guide.md) for examples.
 
 ## Ritual helpers
 

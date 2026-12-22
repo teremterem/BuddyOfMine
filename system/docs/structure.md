@@ -1,8 +1,8 @@
 # Repository structure
 
-**TL;DR** Start at [Home](../README.md) to find a subject. Domain notes hold the current account, priority lists show what needs attention, and the journal records how the account changed. Archived material stays available by date.
+**TL;DR** Start at [Home](../../README.md) to find a subject. Domain notes hold the current account, priority lists show what needs attention, and the journal records how the account changed. Archived material stays available by date.
 
-BuddyOfMine is a Markdown repository for Obsidian and GitHub. Work directly on `main`; the standing PR proposes its changes into `curated`. [AGENTS](../AGENTS.md) contains the operating rules.
+BuddyOfMine is a Markdown repository for Obsidian and GitHub. Work directly on `main`; the standing PR proposes its changes into `curated`. [AGENTS](../../AGENTS.md) contains the operating rules.
 
 ## Layout
 
@@ -23,7 +23,7 @@ backstage/                      private drafting space
   YYYY/MM/DD/                   consumed or archived private material by date
 journal/YYYY/MM/DD.md           conversation records with timestamps
 journal/manual-changes/YYYY/MM/DD/<full-commit-hash>.md summary of pre-existing uncommitted work
-docs/                           setup and repository guides
+system/docs/                    setup and repository guides
   glossary.md                   shared vocabulary
   item-workflow.md              tracking and prioritizing items
   structure.md                  this guide
@@ -34,7 +34,7 @@ system/scripts/                 portable mechanical helpers
 .githooks/                      versioned Git hooks
 ```
 
-After [Set aside](../system/rituals/set-aside.md), empty Unplanned and Closed templates are available for manual planning. Empty folders are unnecessary. Python scaffolding at the root is incidental; reading notes requires no Python installation. Run the helper scripts with `uv run python`. They use the Python standard library. Ordinary paths use lowercase kebab-case; conventional infrastructure names are retained.
+After [Set aside](../rituals/set-aside.md), empty Unplanned and Closed templates are available for manual planning. Empty folders are unnecessary. Python scaffolding at the root is incidental; reading notes requires no Python installation. Run the helper scripts with `uv run python`. They use the Python standard library. Ordinary paths use lowercase kebab-case; conventional infrastructure names are retained.
 
 ## Working notes
 
@@ -48,7 +48,7 @@ Capture incomplete information immediately. Choose the closest domain using what
 
 ## Folder indexes
 
-When capturing the first maintained subject in a new domains tree, give [Home](../README.md) a single domains link to `domains/README.md`. Link from that guide directly to the subject note. As the tree grows, add a guide to a folder when readers need help choosing among its notes. Small domains can continue to share the top-level guide.
+When capturing the first maintained subject in a new domains tree, give [Home](../../README.md) a single domains link to `domains/README.md`. Link from that guide directly to the subject note. As the tree grows, add a guide to a folder when readers need help choosing among its notes. Small domains can continue to share the top-level guide.
 
 Use a short `README.md` where several notes are plausible answers to the same question. Group links by the questions readers bring. Give each destination a one-line description of what it answers, and link directly to the authoritative note. A small folder with clear filenames can use its parent’s guide. Keep the index current when a note is added, moved, renamed or removed. Test a familiar question from Home and check that the link label lets the reader choose the right note.
 
@@ -60,24 +60,24 @@ Links open the whole note. When referring to a section, name its exact heading i
 
 ## Journal and archives
 
-Except for a routine, clean [activation](../system/rituals/activate.md), record every user turn in `journal/YYYY/MM/DD.md`, with an actual ISO timestamp in the notebook time zone. Timestamps use [the glossary’s recording-time convention](glossary.md), without per-entry labels. Keep known timestamps ascending. Only dates containing both timed and untimed entries need separate grouping headings; missing times remain unknown.
+Except for a routine, clean [activation](../rituals/activate.md), record every user turn in `journal/YYYY/MM/DD.md`, with an actual ISO timestamp in the notebook time zone. Timestamps use [the glossary’s recording-time convention](glossary.md), without per-entry labels. Keep known timestamps ascending. Only dates containing both timed and untimed entries need separate grouping headings; missing times remain unknown.
 
 Reference archives retain their original research date and are not freshly verified just because they move. Archiving does not imply completion. Git retains earlier versions of changed or deleted notes.
 
-Use the same day folder for [removed public material](../system/rituals/preserve-deleted-material.md) and explicit archives. On an explicit request to [archive specified material](../system/rituals/archive.md), use `archive/YYYY/MM/DD/` with the notebook date of archival. Keep the subject path beneath the day folder. When archiving an external reference, keep it under a `references/` folder beneath the repository-root `archive/` so its source protections continue to apply.
+Use the same day folder for [removed public material](../rituals/preserve-deleted-material.md) and explicit archives. On an explicit request to [archive specified material](../rituals/archive.md), use `archive/YYYY/MM/DD/` with the notebook date of archival. Keep the subject path beneath the day folder. When archiving an external reference, keep it under a `references/` folder beneath the repository-root `archive/` so its source protections continue to apply.
 
 ## Backstage
 
 The drafting space is private by default. For a combined consume and reference request, move the named file directly to its visible reference folder before reading. For standalone consumption, read existing references outside backstage (including files in subfolders of `references/`) and already dated backstage material in place. Move other specified files to `backstage/YYYY/MM/DD/` before reading. A request to look does not itself authorize a move.
 
-Invoked PR-comment resolution permits reading only the backstage file directly commented on, only as needed on that occasion. Human-only comments grant no access. Siblings and other drafts stay private. See [consume](../system/rituals/consume.md) and [resolve comments](../system/rituals/resolve-comments.md).
+Invoked PR-comment resolution permits reading only the backstage file directly commented on, only as needed on that occasion. Human-only comments grant no access. Siblings and other drafts stay private. See [consume](../rituals/consume.md) and [resolve comments](../rituals/resolve-comments.md).
 
 ## Procedures and checks
 
-See [AGENTS.md — Rituals](../AGENTS.md) for the procedure that matches each operation.
+See [AGENTS.md — Rituals](../../AGENTS.md) for the procedure that matches each operation.
 
 The public link checker rejects relative links from active maintained documents into the root archive. It permits archive links in the journal, manual-change summaries and the archive itself.
 
-Run `uv run python system/scripts/check-links.py` and public whitespace checks as required by the rituals. The versioned pre-commit hook additionally validates staged public notes and staged whitespace on every ordinary commit in a configured clone. It excludes backstage without reading its contents. See [Install or repair Buddy’s environment](installation-guide.md) for hook setup. The hook uses Git and uv with a Python interpreter compatible with [pyproject.toml](../pyproject.toml). Manual validation instructions remain in force.
+Run `uv run python system/scripts/check-links.py` and public whitespace checks as required by the rituals. The versioned pre-commit hook additionally validates staged public notes and staged whitespace on every ordinary commit in a configured clone. It excludes backstage without reading its contents. See [Install or repair Buddy’s environment](installation-guide.md) for hook setup. The hook uses Git and uv with a Python interpreter compatible with [pyproject.toml](../../pyproject.toml). Manual validation instructions remain in force.
 
 A push or checkpoint does not establish user review. When a comparison of manual edits is requested, use scoped Git history and record relevant findings beside the subject or in the journal; a separate manual-change baseline is unnecessary. Unknown authorship remains unknown.

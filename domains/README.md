@@ -4,8 +4,8 @@ There are no subject notes yet. As you add them, group them here by the question
 
 ## Where should my first note go?
 
-- [Repository structure](../docs/structure.md) explains where to put a subject note and when to give a group of related notes its own guide.
-- [Item workflow](../docs/item-workflow.md) shows how to connect a task in a subject note to a priority list.
+- [Repository structure](../system/docs/structure.md) explains where to put a subject note and when to give a group of related notes its own guide.
+- [Item workflow](../system/docs/item-workflow.md) shows how to connect a task in a subject note to a priority list.
 
 ## How do I find a discussion if I forget the title?
 
