@@ -1,7 +1,6 @@
 ---
 repositories:
-#  last-out:
-#    path: ../last-out
+#  - path: ../last-out
 #    remote: https://github.com/example/last-out.git
 #    description: >-
 #      Shared checklist for a volunteer theatre crew.
@@ -24,4 +23,4 @@ There are no subject notes yet. As you add them, group them here by the question
 ## Which other repositories does Buddy keep up to date?
 
 - List them under `repositories` in the header at the very top of this file. In Obsidian, use source mode to edit it. Uncomment the example there and adapt it.
-- [Startup](../system/scripts/README.md) pulls each checkout every turn. Paths are relative to the regular Buddy checkout. The remote and description are for readers. Leave every entry commented out to use Buddy alone.
+- [Startup](../system/scripts/README.md) pulls each checkout every turn. Paths are relative to the regular Buddy checkout. The remote and description are optional. Buddy names each repository after its remote, or its folder without one. Leave every entry commented out to use Buddy alone.
