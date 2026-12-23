@@ -1,26 +1,63 @@
-"""Pull connected checkouts and report Git status without filenames."""
+"""Pull connected checkouts and report Git status without filenames.
+
+The registry is under `repositories` in the front matter of domains/README.md.
+"""
 
 import os
+import re
 import subprocess
-import tomllib
 from pathlib import Path
+
+import yaml
+
+REGISTRY = Path("domains/README.md")
+OVERRIDES = Path(".cache/repository-paths.yaml")
+
+
+def mapping(text):
+    """Parse a YAML mapping of names."""
+    try:
+        return names(yaml.safe_load(text))
+    except yaml.YAMLError as error:
+        raise ValueError("invalid YAML") from error
+
+
+def names(data):
+    """Check a mapping of names. Treat empty or fully commented data as no entries."""
+    if data is None:
+        return {}
+    if not isinstance(data, dict) or not all(isinstance(name, str) for name in data):
+        raise ValueError("expected a mapping of names")
+    return data
 
 
 def registry(root):
-    with (root / "domains/repositories.toml").open("rb") as stream:
-        entries = tomllib.load(stream)
-    local = root / ".cache/repository-paths.toml"
+    text = (root / REGISTRY).read_text(encoding="utf-8")
+    header = re.match(r"---\n(.*?)^---$", text, re.MULTILINE | re.DOTALL)
+    # Without the key, Buddy can't tell an empty registry from a lost one.
+    if not header or "repositories" not in (data := mapping(header[1])):
+        raise ValueError("expected repositories in the front matter")
+    entries = names(data["repositories"])
+    local = root / OVERRIDES
     if local.exists():
-        with local.open("rb") as stream:
-            overrides = tomllib.load(stream)
-        for name, path in overrides.items():
+        for name, path in mapping(local.read_text(encoding="utf-8")).items():
             if name not in entries:
                 print(
                     f"{name}: unknown local override. Check the registry name or remove the override."
                 )
             else:
-                entries[name]["path"] = path
+                entries[name] = {**(entries[name] or {}), "path": path}
     return entries
+
+
+def load(root):
+    """Return the registry, or None after reporting that it cannot be read."""
+    try:
+        return registry(root)
+    except OSError, ValueError, TypeError:
+        print(
+            "Connected repositories blocked. Check the header of domains/README.md and local path overrides or retry after repair."
+        )
 
 
 def blocker(output):
@@ -107,6 +144,7 @@ def report_status(path):
         result = subprocess.run(
             [
                 "git",
+                "--no-optional-locks",
                 "status",
                 "--porcelain=v2",
                 "--branch",
@@ -126,7 +164,8 @@ def report_status(path):
     )
 
 
-def checkout(root, name, entry):
+def locate(root, entry):
+    """Return the verified checkout root for a registry entry."""
     location = entry.get("path") if isinstance(entry, dict) else None
     if not isinstance(location, str) or not location.strip():
         raise ValueError(
@@ -149,6 +188,11 @@ def checkout(root, name, entry):
         or Path(os.fsdecode(identity.stdout).rstrip("\n")).resolve() != path
     ):
         raise ValueError("invalid checkout root. Check the path or Git access")
+    return path
+
+
+def checkout(root, name, entry):
+    path = locate(root, entry)
     try:
         result = subprocess.run(
             ["git", "pull"],
@@ -176,12 +220,8 @@ def checkout(root, name, entry):
 
 def prepare(names=None, root=Path(".")):
     """A failed pull does not block other checkouts or Buddy startup."""
-    try:
-        entries = registry(root)
-    except OSError, ValueError, TypeError:
-        print(
-            "Connected pulls blocked. Check domains/repositories.toml and local path overrides or retry after repair."
-        )
+    entries = load(root)
+    if entries is None:
         return False
     ok = True
     for name in entries if names is None else dict.fromkeys(names):
@@ -197,3 +237,14 @@ def prepare(names=None, root=Path(".")):
             print(f"{name}: pull blocked. {error}.")
             ok = False
     return ok
+
+
+def report_connected(root):
+    """Report every registered checkout without pulling."""
+    for name, entry in (load(root) or {}).items():
+        try:
+            print(f"{name}:\n{report_status(locate(root, entry))}")
+        except OSError, RuntimeError:
+            print(f"{name}: status unavailable")
+        except ValueError as error:
+            print(f"{name}: status unavailable. {error}.")

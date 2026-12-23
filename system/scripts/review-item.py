@@ -47,22 +47,12 @@ def record(args, pr, shas):
         row = matches[0]
         index = items.validate(notes)[row.key]
         for target in (row, index):
-            line, overview_count = re.subn(
-                rf"\[[^\]\n]*\]\({re.escape(url)}\)",
-                overview,
-                notes[target.path][target.number],
-            )
-            additions = []
-            if args.description not in line:
-                additions.append(args.description)
-            for diff_url, commit_link in zip(diffs, commit_links):
-                line, commit_count = re.subn(
-                    rf"\[[^\]\n]*\]\({re.escape(diff_url)}\)", commit_link, line
-                )
-                if not commit_count:
-                    additions.append(commit_link)
-            if not overview_count:
-                additions.append(overview)
+            line = notes[target.path][target.number]
+            additions = [
+                text
+                for text in (args.description, *commit_links, overview)
+                if text not in line
+            ]
             if additions:
                 prefix, _, suffix = line.rpartition(target.link)
                 line = prefix + " ".join([*additions, target.link]) + suffix

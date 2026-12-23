@@ -35,7 +35,8 @@ class WorkflowTest(unittest.TestCase):
         self.enterContext(
             patch.object(turn.parallel, "begin", return_value=("base", Path(".")))
         )
-        turn.start(Namespace())
+        self.enterContext(patch.object(turn, "report_buddy"))
+        turn.start(Namespace(model="test"))
         for command in ("diff", "ls-tree"):
             (args,) = [
                 call.args for call in git.call_args_list if call.args[0] == command
@@ -60,13 +61,6 @@ class WorkflowTest(unittest.TestCase):
         for path in (note, items.UNPLANNED):
             self.assertIn(overview, path.read_text())
 
-        for path in (note, items.UNPLANNED):
-            path.write_text(
-                path.read_text()
-                .replace(overview, f"[Standing PR]({url})")
-                .replace(f"[commit {first[:7]}]", "[implementation commit]")
-            )
-
         for _ in range(2):
             record(args, pr, [first, second])
         self.assertEqual(list(items.validate(items.read_notes())), [key])
@@ -74,11 +68,46 @@ class WorkflowTest(unittest.TestCase):
             text = path.read_text()
             self.assertEqual(text.count("Review tests."), 1)
             self.assertEqual(text.count(overview), 1)
-            self.assertNotIn("[Standing PR]", text)
-            self.assertNotIn("[implementation commit]", text)
             for sha in (first, second):
                 link = f"[commit {sha[:7]}]({url}/commits/{sha})"
                 self.assertEqual(text.count(link), 1)
+
+    def test_commit_message_keeps_the_model_identity_unchanged(self):
+        self.assertEqual(
+            turn.commit_message("Fix it", "Claude Opus 5.6 (claude-opus-5-6)"),
+            "Fix it — Claude Opus 5.6 (claude-opus-5-6)",
+        )
+
+    def test_every_turn_commit_uses_the_shared_message_format(self):
+        model = "Claude Opus 5.6 (claude-opus-5-6)"
+        suffix = " — Claude Opus 5.6 (claude-opus-5-6)"
+        base = "a" * 40
+        args = Namespace(head=base, model=model, subject="Fix it")
+        self.enterContext(patch.object(turn, "head", return_value=base))
+        self.enterContext(patch.object(turn, "dirty", return_value=True))
+        self.enterContext(patch.object(turn, "advance"))
+        self.enterContext(patch.object(turn, "resume"))
+        git = self.enterContext(patch.object(turn, "git"))
+
+        turn.preserve(base, model)
+        self.assertEqual(
+            git.call_args_list[-1].args[-1], "Preserve manual changes" + suffix
+        )
+
+        state = turn.state_path(base)
+        turn.followup(args)
+        self.assertEqual(json.loads(state.read_text())["message"], "Fix it" + suffix)
+        state.unlink()
+
+        self.enterContext(patch.object(sys, "stdin", io.StringIO("Entry.")))
+        self.enterContext(
+            patch.object(
+                turn.subprocess, "run", return_value=Namespace(stdout=b"Entry.")
+            )
+        )
+        self.setup_tools.return_value = Path("tools")
+        turn.finish(args)
+        self.assertEqual(json.loads(state.read_text())["message"], "Fix it" + suffix)
 
     def test_resume_after_failed_push_does_not_repeat_commit(self):
         base = "a" * 40
@@ -94,6 +123,7 @@ class WorkflowTest(unittest.TestCase):
                     "journal": str(journal),
                     "entry": "entry\n",
                     "before": turn.digest(journal.read_bytes()),
+                    "formatted": turn.digest(b"before\nentry\n"),
                     "message": "subject",
                 }
             )

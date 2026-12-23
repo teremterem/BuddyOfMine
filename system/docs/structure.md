@@ -19,7 +19,7 @@ priorities/                     priority lists, organized as the user chooses
   closed.md                     holds completed items and their reserved IDs
   set-aside/                    saved priority lists
 domains/                        current subject notes and item references
-  repositories.toml             fixed location for the connected checkout registry
+  README.md                     domain guide and connected checkout registry
 backstage/                      private drafting space
   YYYY/MM/DD/                   consumed or archived private material by date
 journal/YYYY/MM/DD.md           conversation records with timestamps
@@ -34,7 +34,7 @@ system/scripts/                 portable mechanical helpers
 .githooks/                      versioned Git hooks
 ```
 
-Empty folders are unnecessary. Python scaffolding at the root is incidental; reading notes requires no Python installation. Run the helper scripts with `uv run python`. They use the Python standard library. Ordinary paths use lowercase kebab-case; conventional infrastructure names are retained.
+Empty folders are unnecessary. Python scaffolding at the root is incidental; reading notes requires no Python installation. Run the helper scripts with `uv run python`. uv installs the few packages they need. Ordinary paths use lowercase kebab-case; conventional infrastructure names are retained.
 
 ## Working notes
 

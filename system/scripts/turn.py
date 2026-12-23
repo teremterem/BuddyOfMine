@@ -14,6 +14,7 @@ from time import perf_counter
 import buddy_tools
 import parallel
 from notebook import notebook_time
+from parallel import commit_message
 
 
 @contextmanager
@@ -62,14 +63,36 @@ def prepare_connected(root):
     prepare(root=root)
 
 
+def report_buddy():
+    """Report Git status for the regular checkout and this chat's worktree."""
+    from repositories import report_status
+
+    name = parallel.buddy_name()
+    root = parallel.regular()
+    print(f"{name} regular checkout:\n{report_status(root)}", flush=True)
+    if Path.cwd() != root:
+        print(f"{name} chat worktree:\n{report_status(Path.cwd())}", flush=True)
+
+
+def end(published=None):
+    """Refresh the regular checkout, then report every checkout without pulling others."""
+    parallel.end(published)
+    from repositories import report_connected
+
+    report_buddy()
+    report_connected(parallel.regular())
+
+
 def start(args):
     """Enter a clean detached checkout and report instruction changes."""
     try:
         before, root = parallel.begin(args, preserve)
     except SystemExit:
-        # A Buddy-only startup decision must not suppress connected pulls.
+        # A Buddy-only startup decision must not suppress other reports or pulls.
+        report_buddy()
         prepare_connected(parallel.regular())
         raise
+    report_buddy()
     prepare_connected(root)
     buddy_tools.prepare()
     after = head()
@@ -94,7 +117,7 @@ def start(args):
     print(f"Instruction version {version[:16]}")
     state = "Pending hook fixes" if dirty() else "Clean checkout"
     print(f"{state}. HEAD {after}")
-    model = shlex.quote(getattr(args, "model", None) or "<actual model>")
+    model = shlex.quote(args.model or "<actual model>")
     print(
         "Follow system/rituals/capture.md. Even a read-only question needs a journal entry. "
         "Finish once per ordinary turn in the chat worktree with the entry on stdin:\n"
@@ -122,7 +145,7 @@ def preserve(start_head, model):
         "--quiet",
         "--no-verify",
         "-m",
-        f"Preserve manual changes ({model})",
+        commit_message("Preserve manual changes", model),
     )
     commit = head()
     print(
@@ -212,7 +235,7 @@ def finish(args):
         "entry": entry,
         "before": digest(before),
         "formatted": digest(formatted),
-        "message": f"{args.subject} ({args.model})",
+        "message": commit_message(args.subject, args.model),
     }
     path = state_path(args.head)
     path.parent.mkdir(exist_ok=True)
@@ -272,7 +295,7 @@ def resume(args):
         ):
             raise SystemExit("HEAD moved to another change. Reconcile before resuming.")
         content = git("show", f"HEAD:{journal}")
-        if digest(content) != state.get("formatted") and (
+        if digest(content) != state["formatted"] and (
             not content.endswith(entry)
             or digest(content[: -len(entry)]) != state["before"]
         ):
@@ -283,7 +306,7 @@ def resume(args):
             from items import write_note
 
             write_note(journal, (content + entry).decode())
-        elif digest(content) != state.get("formatted") and (
+        elif digest(content) != state["formatted"] and (
             not content.endswith(entry)
             or digest(content[: -len(entry)]) != state["before"]
         ):
@@ -313,7 +336,10 @@ def followup(args):
     path = state_path(args.head)
     path.parent.mkdir(exist_ok=True)
     with path.open("x") as out:
-        json.dump({"head": args.head, "message": f"{args.subject} ({args.model})"}, out)
+        json.dump(
+            {"head": args.head, "message": commit_message(args.subject, args.model)},
+            out,
+        )
     print(f"To retry: turn.py resume --head {args.head}", flush=True)
     return resume(args)
 
@@ -347,11 +373,6 @@ if __name__ == "__main__":
     commands = parser.add_subparsers(dest="command", required=True)
     opening = commands.add_parser("start")
     opening.add_argument("--model")
-    legacy = commands.add_parser("preserve")
-    legacy.add_argument("--head", required=True)
-    legacy.add_argument("--model", required=True)
-    legacy.add_argument("--chat", required=True)
-    legacy.set_defaults(edits="process")
     identity = opening.add_mutually_exclusive_group(required=True)
     identity.add_argument(
         "--new", action="store_true", help="generate a worktree UUID once"
@@ -373,11 +394,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if git("rev-parse", "--show-prefix").strip():
         raise SystemExit("Run from the repository root.")
-    if args.command in ("start", "preserve"):
-        if args.command == "preserve" and args.head != parallel.git(
-            "rev-parse", "HEAD", cwd=parallel.regular()
-        ):
-            raise SystemExit("Preservation HEAD changed. Repeat start.")
+    if args.command == "start":
         if args.edits == "process" and not args.model:
             raise SystemExit("Processing requires --model.")
         print("Start time", notebook_time().isoformat())
@@ -388,7 +405,7 @@ if __name__ == "__main__":
 
         sys.exit(0 if prepare(args.names, parallel.regular()) else 1)
     elif args.command == "refresh":
-        parallel.end()
+        end()
     else:
         if git("branch", "--show-current").strip():
             raise SystemExit("Finish in the detached chat checkout.")
@@ -399,5 +416,5 @@ if __name__ == "__main__":
                     args.command
                 ](args)
         finally:
-            parallel.end(published)
+            end(published)
             print("Finish time", notebook_time().isoformat())

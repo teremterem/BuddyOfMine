@@ -217,6 +217,23 @@ class CheckpointTest(unittest.TestCase):
         )
         self.assertEqual(git("rev-parse", "HEAD"), tip)
 
+    def test_recovery_resumes_only_this_checkpoint(self):
+        saved = Path(".cache/finish-test.json")
+        saved.parent.mkdir(exist_ok=True)
+        self.enterContext(patch.object(finish.turn, "dirty", return_value=False))
+        for message, resumes in [
+            (finish.turn.commit_message("Record checkpoint #1", "test"), 1),
+            (finish.turn.commit_message("Record successor of #1", "test"), 1),
+            (finish.turn.commit_message("Record checkpoint #12", "test"), 0),
+        ]:
+            saved.write_text(json.dumps({"message": message, "head": "a" * 40}))
+            with (
+                self.subTest(message),
+                patch.object(finish.subprocess, "run") as run,
+            ):
+                finish.recover(1)
+                self.assertEqual(run.call_count, resumes)
+
     def test_interrupted_main_push(self):
         real = finish.turn.git
 
@@ -238,7 +255,7 @@ class CheckpointTest(unittest.TestCase):
     def test_mixed_changes(self):
         for name in ("one.md", "two.md"):
             Path(name).write_text("other")
-        self.commit("Preserve manual changes (test)")
+        self.commit(finish.turn.commit_message("Preserve manual changes", "test"))
         git("push", "origin", "main")
         with self.assertRaisesRegex(SystemExit, "ordinary manual-change"):
             retire_review.retire(git("rev-parse", "HEAD"))
@@ -273,17 +290,14 @@ class CheckpointTest(unittest.TestCase):
             )
         notes = items.read_notes()
         entries = list(items.entries(notes))
-        for pr_label, accepted in (("Standing PR", True), ("PR #93", False)):
+        for pr_label in ("Standing PR", "PR #93"):
             with self.subTest(pr_label=pr_label):
                 alternate = {
                     path: [line.replace("[PR #94]", f"[{pr_label}]") for line in lines]
                     for path, lines in notes.items()
                 }
-                if accepted:
+                with self.assertRaisesRegex(SystemExit, "ordinary manual-change"):
                     retire_review.verify_pair(alternate, entries)
-                else:
-                    with self.assertRaisesRegex(SystemExit, "ordinary manual-change"):
-                        retire_review.verify_pair(alternate, entries)
         with (
             patch.object(
                 retire_review,
@@ -295,7 +309,7 @@ class CheckpointTest(unittest.TestCase):
             retire_review.verify_pair(notes, entries)
         self.commit("review")
         index.write_text(index.read_text().replace("[ ]", "[x]"))
-        self.commit("Preserve manual changes (test)")
+        self.commit(finish.turn.commit_message("Preserve manual changes", "test"))
         git("push", "origin", "main")
         sha = git("rev-parse", "HEAD")
         retire_review.retire(sha)

@@ -24,8 +24,17 @@ prepare_tools = turn.buddy_tools.prepare
 validate_snapshot = turn.validate_preservation
 
 
+def chat_id(name):
+    """Give a readable test name a stable chat UUID. Keep real IDs as they are."""
+    try:
+        return str(uuid.UUID(name))
+    except ValueError:
+        return str(uuid.uuid5(uuid.NAMESPACE_DNS, name))
+
+
 class Chats(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.object(sys, "path", [str(scripts), *sys.path]))
         self.setup_tools = self.enterContext(patch.object(turn.buddy_tools, "prepare"))
         folder = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.enterContext(
@@ -54,8 +63,16 @@ class Chats(unittest.TestCase):
     def open(self, name, edits=None, delivery=None):
         os.chdir(self.root)
         p.begin(
-            Namespace(chat=name, model="test", edits=edits, delivery=delivery),
-            lambda base, model: self.commit("Preserve manual changes (test)"),
+            Namespace(
+                chat=chat_id(name),
+                new=False,
+                model="test",
+                edits=edits,
+                delivery=delivery,
+            ),
+            lambda base, model: self.commit(
+                p.commit_message("Preserve manual changes", model)
+            ),
         )
         return Path.cwd()
 
@@ -83,7 +100,9 @@ class Chats(unittest.TestCase):
             patch.dict(os.environ, CODEX_THREAD_ID="ignored"),
             self.assertRaises(SystemExit),
         ):
-            p.begin(Namespace(chat=None, new=True, edits=None), turn.preserve)
+            p.begin(
+                Namespace(chat=None, new=True, edits=None, delivery=None), turn.preserve
+            )
         output = self.log.getvalue()
         name = output.split("--chat ")[1].split()[0]
         self.assertEqual(uuid.UUID(name).version, 4)
@@ -108,7 +127,7 @@ class Chats(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 2)
             self.assertIn(b"--new", result.stderr)
-        for name in (None, "../unsafe", "a.b"):
+        for name in (None, "", "../unsafe", "a.b", "reader"):
             with self.assertRaises(SystemExit):
                 p.identity(name)
         self.assertNotEqual(p.identity(None, True), p.identity(None, True))
@@ -119,9 +138,7 @@ class Chats(unittest.TestCase):
         for name in ("a", "b"):
             with self.assertRaises(SystemExit):
                 self.open(name)
-        self.assertIn(
-            "your regular BuddyOfMine checkout on local main", self.log.getvalue()
-        )
+        self.assertIn("your regular remote checkout on local main", self.log.getvalue())
         self.assertIn(
             "in this chat or leave them untouched and work from remote main without them.",
             self.log.getvalue(),
@@ -182,7 +199,16 @@ class Chats(unittest.TestCase):
             self.assertEqual(Path("new").read_text(), "saved")
 
         self.validate.side_effect = validate
-        p.begin(Namespace(chat="a", model="test", edits="process"), turn.preserve)
+        p.begin(
+            Namespace(
+                chat=chat_id("a"),
+                new=False,
+                model="test",
+                edits="process",
+                delivery=None,
+            ),
+            turn.preserve,
+        )
         self.validate.assert_called_once()
         self.assertEqual((self.root / "new").read_text(), "later")
 
@@ -364,7 +390,13 @@ class Chats(unittest.TestCase):
             self.open("a")
         with self.assertRaises(SystemExit):
             p.begin(
-                Namespace(chat="a", model="test", edits="process"),
+                Namespace(
+                    chat=chat_id("a"),
+                    new=False,
+                    model="test",
+                    edits="process",
+                    delivery=None,
+                ),
                 lambda *_: sys.exit(1),
             )
         self.assertIn("delivery uncommitted", self.log.getvalue())
@@ -419,14 +451,25 @@ class Chats(unittest.TestCase):
 
         def connected(root):
             self.assertEqual(root, self.root)
-            self.assertIn("BuddyOfMine: main pull verified, clean", self.log.getvalue())
+            self.assertIn("remote: main pull verified\n", self.log.getvalue())
+            self.assertIn("remote regular checkout:\n# branch.oid", self.log.getvalue())
+            self.assertIn("remote chat worktree:\n# branch.oid", self.log.getvalue())
+            self.assertEqual(self.log.getvalue().count("changes: clean"), 2)
             operations.append("connected")
 
         with (
             patch.object(p, "run", trace),
             patch.object(turn, "prepare_connected", connected),
         ):
-            turn.start(Namespace(chat="reader", edits=None))
+            turn.start(
+                Namespace(
+                    chat=chat_id("reader"),
+                    new=False,
+                    edits=None,
+                    delivery=None,
+                    model="test",
+                )
+            )
             self.setup_tools.assert_called_once_with()
         self.assertEqual(operations, ["pull", "fetch", "connected"])
 
@@ -442,7 +485,11 @@ class Chats(unittest.TestCase):
             patch.object(p, "manual", side_effect=AssertionError),
             patch.object(turn, "prepare_connected") as connected,
         ):
-            turn.start(Namespace(chat=None, new=True, edits=None, model="test model"))
+            turn.start(
+                Namespace(
+                    chat=None, new=True, edits=None, delivery=None, model="test model"
+                )
+            )
             output = self.log.getvalue()
             self.assertIn("read-only question needs a journal entry", output)
             self.assertIn(
@@ -516,6 +563,36 @@ class Chats(unittest.TestCase):
             p.end()
         self.assertFalse(any(call.args[0] == "pull" for call in run.call_args_list))
         self.assertEqual(self.log.getvalue().count("pick up the edits in this chat"), 2)
+
+    def test_name_comes_from_origin_or_folder(self):
+        for url in (
+            "git@github.com:me/MyBuddy.git",
+            "https://github.com/me/MyBuddy",
+            "ssh://git@example.org/me/MyBuddy.git/",
+        ):
+            p.git("remote", "set-url", "origin", url)
+            self.assertEqual(p.buddy_name(), "MyBuddy")
+        p.git("remote", "remove", "origin")
+        self.assertEqual(p.buddy_name(), "repo")
+
+    def test_end_reports_every_checkout_after_refresh(self):
+        Path("domains").mkdir()
+        Path("domains/README.md").write_text(
+            "---\nrepositories:\n  other:\n    path: gone\n---\n"
+        )
+        self.commit("registry")
+        p.git("push", "origin", "main")
+        self.open("reader")
+        Path("private-name").touch()
+        turn.end()
+        report = self.log.getvalue()
+        self.assertRegex(
+            report,
+            r"remote regular checkout:\n(# .*\n)+changes: clean\n"
+            r"remote chat worktree:\n(# .*\n)+changes: untracked\n"
+            r"other: status unavailable\. missing checkout",
+        )
+        self.assertNotIn("private-name", report)
 
     def test_refresh_and_preappend(self):
         a = self.open("a")

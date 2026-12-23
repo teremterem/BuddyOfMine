@@ -67,8 +67,8 @@ def is_closed(path):
     """Recognize the active Closed list and its counterpart inside each saved set.
 
     Set aside moves root files to priorities/set-aside/<set>/ without renaming
-    them. Match the parent layout and Closed filename so older and newer set
-    names work alike. A custom list elsewhere may use the same filename.
+    them. Match the parent layout and Closed filename. A custom list elsewhere
+    may use the same filename.
     """
     return path == CLOSED or (
         path.parent.parent == SET_ASIDE and path.name == CLOSED.name

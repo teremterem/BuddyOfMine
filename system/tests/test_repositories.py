@@ -2,10 +2,16 @@ import contextlib
 import io
 import subprocess
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 
-from system.scripts.repositories import prepare, status_summary
+from system.scripts.repositories import (
+    prepare,
+    registry,
+    report_connected,
+    status_summary,
+)
 
 
 class RegisteredCheckoutsTest(unittest.TestCase):
@@ -19,9 +25,18 @@ class RegisteredCheckoutsTest(unittest.TestCase):
         self.commit(self.source)
         self.git(self.root, "clone", str(self.source), str(self.clone))
         (self.root / "domains").mkdir()
-        (self.root / "domains/repositories.toml").write_text(
-            f'[personal]\npath="not-here"\nremote="{self.source.as_posix()}"\n'
-            'description="Personal notes"\n'
+        self.register(
+            "personal:\n"
+            "  path: not-here\n"
+            f"  remote: {self.source.as_posix()}\n"
+            "  description: Personal notes\n"
+        )
+
+    def register(self, entries):
+        (self.root / "domains/README.md").write_text(
+            "---\ntags: [guide]\nrepositories:\n"
+            + textwrap.indent(entries, "  ")
+            + "---\n\n# Domains\n\n```yaml\nother: 1\n```\n\n---\n"
         )
 
     def git(self, path, *args):
@@ -44,35 +59,63 @@ class RegisteredCheckoutsTest(unittest.TestCase):
             "change",
         )
 
-    def override(self, value='"clone"'):
+    def override(self, value="clone"):
         cache = self.root / ".cache"
         cache.mkdir(exist_ok=True)
-        (cache / "repository-paths.toml").write_text(f"personal = {value}\n")
+        (cache / "repository-paths.yaml").write_text(f"personal: {value}\n")
 
     def check(self, names, expected, message):
         with contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertEqual(prepare(names, self.root), expected)
         self.assertIn(message, out.getvalue())
 
-    def test_empty_registry_allows_standalone_use(self):
-        (self.root / "domains/repositories.toml").write_text("# No connections\n")
-        self.assertTrue(prepare(None, self.root))
+    def test_empty_or_commented_registry_allows_standalone_use(self):
+        for entries in ("", "# No connections\n"):
+            self.register(entries)
+            self.assertTrue(prepare(None, self.root))
 
-    def test_missing_registry_reports_fixed_location(self):
-        (self.root / "domains/repositories.toml").unlink()
-        self.check(
-            None, False, "Connected pulls blocked. Check domains/repositories.toml"
+    def test_unreadable_registry_reports_location(self):
+        note = self.root / "domains/README.md"
+        text = note.read_text()
+        for broken in (
+            "# Domains\n",
+            "\n" + text,
+            "```yaml\nrepositories:\n```\n",
+            "---\nrepositories:\n",
+            "---\n---\n",
+            "---\ntags: [guide]\n---\n",
+            "---\n- repositories\n---\n",
+            "---\nrepositories:\n  - item\n---\n",
+            "---\nrepositories: [\n---\n",
+        ):
+            with self.subTest(broken):
+                note.write_text(broken)
+                self.check(None, False, "Check the header of domains/README.md")
+        note.unlink()
+        self.check(None, False, "Check the header of domains/README.md")
+
+    def test_folded_description_and_override(self):
+        self.register("personal:\n  path: x\n  description: >-\n    One\n    line.\n")
+        self.override()
+        self.assertEqual(
+            registry(self.root),
+            {"personal": {"path": "clone", "description": "One line."}},
         )
+
+    def test_status_report_covers_every_entry_without_pulling(self):
+        self.register("personal:\n  path: clone\ngone:\n  path: not-here\nbad:\n")
+        before = self.git(self.clone, "rev-parse", "HEAD")
+        self.commit(self.source)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            report_connected(self.root)
+        report = out.getvalue()
+        self.assertIn("personal:\n# branch.oid " + before, report)
+        self.assertIn("changes: clean\ngone: status unavailable. missing", report)
+        self.assertIn("bad: status unavailable. invalid checkout path", report)
+        self.assertEqual(self.git(self.clone, "rev-parse", "HEAD"), before)
 
     def test_startup_pulls_available_checkout_after_missing_one(self):
-        config = self.root / "domains/repositories.toml"
-        second = (
-            config.read_text()
-            .replace("[personal]", "[second]")
-            .replace("not-here", "clone")
-        )
-        with config.open("a") as stream:
-            stream.write(second)
+        self.register("personal:\n  path: not-here\nsecond:\n  path: clone\n")
         self.commit(self.source)
         self.check(None, False, "personal: pull blocked. missing checkout")
         self.assertEqual(
@@ -149,7 +192,7 @@ class RegisteredCheckoutsTest(unittest.TestCase):
         self.override("42")
         self.check(None, False, "invalid checkout path")
         (self.clone / "nested").mkdir()
-        self.override('"clone/nested"')
+        self.override("clone/nested")
         self.check(None, False, "invalid checkout root")
 
     def test_buddy_startup_decision_still_pulls_connected_checkout(self):
@@ -165,9 +208,11 @@ class RegisteredCheckoutsTest(unittest.TestCase):
             with (
                 patch.object(turn.parallel, "regular", return_value=self.root),
                 patch.object(turn.parallel, "begin", side_effect=SystemExit("pending")),
+                patch.object(turn, "report_buddy") as report,
                 self.assertRaisesRegex(SystemExit, "pending"),
             ):
                 turn.start(None)
+            report.assert_called_once_with()
         self.assertEqual(
             self.git(self.clone, "rev-parse", "HEAD"),
             self.git(self.source, "rev-parse", "HEAD"),
@@ -205,7 +250,7 @@ class RegisteredCheckoutsTest(unittest.TestCase):
         run = subprocess.run
 
         def fail_status(args, **kwargs):
-            if args[:2] == ["git", "status"]:
+            if "status" in args:
                 return subprocess.CompletedProcess(args, 1, b"", b"private")
             return run(args, **kwargs)
 

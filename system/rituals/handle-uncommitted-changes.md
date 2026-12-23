@@ -6,9 +6,9 @@ Before any regular pull or recovery, check only for the presence of staged, unst
 - If the helper reports a changed batch, ask for a fresh choice. Never carry approval into a later batch. For an existing saved commit follow the delivery procedure below.
 - Merely discussing this ritual, inspecting edits or requesting file-comment pickup gives no publication permission. Use `--edits continue` only when the user chooses to leave edits untouched this turn. If even the same batch remains next turn, ask again who should handle it. A previous handoff to another chat or any other reason for skipping expires at the turn boundary.
 
-When the choice is still open, use the [shared chat format](../../AGENTS.md). Name the regular checkout as the copy the user works in. Explain that only one chat should publish the edits. If the batch changed since the last question, say so and explain why the earlier choice no longer applies. Follow the shared choice rule. Keep this order in the interactive prompt or numbered chat fallback.
+When the choice is still open, use the [shared chat format](../../AGENTS.md). Name the regular checkout as the copy the user works in, using the repository name startup prints. Explain that only one chat should publish the edits. If the batch changed since the last question, say so and explain why the earlier choice no longer applies. Follow the shared choice rule. Keep this order in the interactive prompt or numbered chat fallback.
 
-> I found uncommitted edits in your regular BuddyOfMine checkout on local main. I’ve paused before saving them so two chats don’t publish the same edits.
+> I found uncommitted edits in your regular MyBuddy checkout on local main. I’ve paused before saving them so two chats don’t publish the same edits.
 >
 > How should I handle the edits for this request?
 >

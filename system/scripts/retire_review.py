@@ -16,6 +16,7 @@ from pathlib import Path
 import items
 from material import rewrite, safe
 from notebook import github_url, notebook_time
+from parallel import has_subject
 from turn import dirty, git, head
 
 
@@ -102,12 +103,12 @@ def verify_pair(prior, pair):
         lines = prior[row.path]
         label = lines[row.number].rpartition(row.link)[0]
         match = re.search(
-            r"\[(?:Standing PR|PR #(?P<label_number>[0-9]+))\]"
-            rf"\((?P<url>{repo}/pull/(?P<number>[0-9]+))\), "
+            r"\[PR #(?P<number>[0-9]+)\]"
+            rf"\((?P<url>{repo}/pull/(?P=number))\), "
             r"\[commit [a-f0-9]{7}\]\((?P=url)/commits/[0-9a-f]{40}\)",
             label,
         )
-        require(match and match["label_number"] in (None, match["number"]))
+        require(match)
         require(
             not next(
                 (line for line in lines[row.number + 1 :] if line.strip()), ""
@@ -130,7 +131,9 @@ def retire(sha):
         and git("branch", "--show-current").strip() in (b"main", b"")
     )
     require(
-        git("show", "-s", "--format=%s", sha).startswith(b"Preserve manual changes (")
+        has_subject(
+            git("show", "-s", "--format=%s", sha).decode(), "Preserve manual changes"
+        )
     )
     require(git("rev-parse", "origin/main").decode().strip() == sha)
     notes = items.read_notes()

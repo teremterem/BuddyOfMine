@@ -13,6 +13,7 @@ from time import monotonic
 
 import turn
 from checkpoint import ancestor, output, tag_name
+from parallel import has_subject
 
 
 @contextmanager
@@ -136,8 +137,12 @@ def recover(number):
     """
     for path in Path(".cache").glob("finish-*.json"):
         state = json.loads(path.read_text())
-        if state["message"].startswith(
-            (f"Record checkpoint #{number} (", f"Record successor of #{number} (")
+        if any(
+            has_subject(state["message"], subject)
+            for subject in (
+                f"Record checkpoint #{number}",
+                f"Record successor of #{number}",
+            )
         ):
             # A pending finish may own a journal edit, never unrelated work.
             if turn.dirty():
@@ -335,9 +340,7 @@ def complete(number, model, inspect):
             main = merged
         if turn.head() != main or turn.dirty():
             raise SystemExit("Local work diverged. Reconcile before retrying.")
-        if not recorded(marker) and not recorded(
-            f"[Merged checkpoint #{number}]({url})"
-        ):
+        if not recorded(marker):
             status = synchronize(repo, url, tag, main, merged)
             record(
                 f"Record checkpoint #{number}",
@@ -347,9 +350,7 @@ def complete(number, model, inspect):
         main = turn.head()
     with phase("Replacement draft and link"):
         guard(main, merged)
-        already = recorded(successor) or recorded(
-            f"Successor to [checkpoint #{number}]({url})"
-        )
+        already = recorded(successor)
         draft = replacement(repo, number, main, merged, already)
         link = draft["html_url"]
         turn.parallel.report_status("draft", "verified", url=link, revision=main)
