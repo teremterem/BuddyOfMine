@@ -4,28 +4,24 @@ import contextlib
 import os
 import subprocess
 import sys
-import tempfile
-import unittest
 from pathlib import Path
 from unittest.mock import patch
+
+import pytest
 
 scripts = Path(__file__).resolve().parents[1] / "scripts"
 with patch.object(sys, "path", [str(scripts), *sys.path]):
     import buddy_tools
 
 
-class Setup(unittest.TestCase):
-    def setUp(self):
-        base = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
-        self.enterContext(contextlib.chdir(base))
-        self.enterContext(
-            patch.dict(
-                os.environ,
-                HOME=str(base),
-                GIT_CONFIG_NOSYSTEM="1",
-                PATH=str(base) + os.pathsep + os.environ["PATH"],
-            )
-        )
+class TestSetup:
+    @pytest.fixture(autouse=True)
+    def repo(self, tmp_path, monkeypatch):
+        base = tmp_path
+        monkeypatch.chdir(base)
+        monkeypatch.setenv("HOME", str(base))
+        monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+        monkeypatch.setenv("PATH", str(base), prepend=os.pathsep)
         self.git("init", "-b", "main", "repo")
         os.chdir("repo")
         Path(".githooks").mkdir()
@@ -85,35 +81,33 @@ done
                 for path in (Path.cwd(), other)
             ]
             paths = [job.communicate(timeout=30)[0].strip() for job in jobs]
-            self.assertEqual([job.returncode for job in jobs], [0, 0])
-        self.assertEqual(paths[0], paths[1])
-        self.assertEqual(self.git("config", "--local", "core.hooksPath"), ".githooks")
+            assert [job.returncode for job in jobs] == [0, 0]
+        assert paths[0] == paths[1]
+        assert self.git("config", "--local", "core.hooksPath") == ".githooks"
         log = (Path.home() / "log").read_text().splitlines()
-        self.assertEqual(len(log), 1)
-        self.assertIn("--ignore-scripts", log[0])
+        assert len(log) == 1
+        assert "--ignore-scripts" in log[0]
         Path("package-lock.json").write_text("{}\n")
-        self.assertNotEqual(str(buddy_tools.prepare()), paths[0])
-        self.assertTrue((Path(paths[0]) / "prettier").is_file())
+        assert str(buddy_tools.prepare()) != paths[0]
+        assert (Path(paths[0]) / "prettier").is_file()
 
     def test_failure_retry_and_repair(self):
         fail = Path.home() / "fail"
         fail.touch()
-        with self.assertRaisesRegex(SystemExit, "retry"):
+        with pytest.raises(SystemExit, match="retry"):
             buddy_tools.prepare()
-        self.assertEqual(
-            [p.name for p in Path(".git/buddy/tools").iterdir()], ["setup.lock"]
-        )
+        assert [p.name for p in Path(".git/buddy/tools").iterdir()] == ["setup.lock"]
         fail.unlink()
         binary = buddy_tools.prepare() / "squinch"
         binary.unlink()
         buddy_tools.prepare()
-        self.assertTrue(binary.is_file())
+        assert binary.is_file()
 
     def test_preserves_custom_hook_and_modules(self):
         self.git("config", "core.hooksPath", "custom")
-        with self.assertRaisesRegex(SystemExit, "Custom"):
+        with pytest.raises(SystemExit, match="Custom"):
             buddy_tools.prepare()
-        self.assertEqual(self.git("config", "core.hooksPath"), "custom")
+        assert self.git("config", "core.hooksPath") == "custom"
         Path("node_modules").symlink_to(Path.home())
         buddy_tools.prepare(hook=False)
-        self.assertEqual(Path("node_modules").readlink(), Path.home())
+        assert Path("node_modules").readlink() == Path.home()

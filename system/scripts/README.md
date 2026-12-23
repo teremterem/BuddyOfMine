@@ -82,7 +82,7 @@ If a previous finish or unpublished edit remains, recover it in the printed chec
 
 Keep the registry under `repositories` in the front matter of [domains/README.md](../../domains/README.md), the YAML header between two `---` lines at the very top. The helper ignores other keys there and YAML blocks in the body. If every entry under `repositories` is commented out or removed, there are no connections. If the note, header or `repositories` key is missing or invalid, connected pulls are blocked and startup says where to look.
 
-Every turn, `start` runs plain `git pull` in each registered checkout. Git uses the checkout’s own configuration. Each report starts with the checkout name and pull outcome. A nonzero exit prints `pull FAILED` and the exit code. A checkout where Git could not run shows `pull blocked`. After each pull attempt, including a failure, the helper runs `git status --porcelain=v2 --branch --ahead-behind --untracked-files=normal --ignore-submodules=none -z`. It prints Git’s branch headers and lists the change categories present, without paths, or `changes: clean`. A clean status describes local files only. A failed status check is reported separately and does not change the pull result. Missing checkouts cannot provide status.
+Every turn, `start` runs plain `git pull` in each registered checkout. Git uses the checkout’s own configuration. Each report starts with the repository name and pull outcome. A nonzero exit prints `pull FAILED` and the exit code. A checkout where Git could not run shows `pull blocked`. After each pull attempt, including a failure, the helper runs `git status --porcelain=v2 --branch --ahead-behind --untracked-files=normal --ignore-submodules=none -z`. It prints Git’s branch headers and lists the change categories present, without paths, or `changes: clean`. A clean status describes local files only. A failed status check is reported separately and does not change the pull result. Missing checkouts cannot provide status.
 
 The same status report covers Buddy’s own checkouts at both ends of a turn:
 
@@ -95,9 +95,15 @@ In the first chat update after startup, put the regular Buddy checkout first in 
 
 Follow Buddy with one short bullet for each registry entry in registry order on every turn. Bold every repository name in chat status reports, including Buddy’s own first bullet. Include the branch when known, the pull outcome and a compact local status. When the helper reports “missing checkout”, say “no local checkout, pull skipped” in that bullet only. This is expected across computers. Omit the helper’s blocker label and path advice, and give no attention cue or prompt. Keep reporting invalid checkout roots and failed pulls as blockers. If an entry has no result, say “status unknown”. If the registry itself cannot be read, report that once. Keep the full report out of chat.
 
-Give shared recovery options once after the list without combining repository lines. Treat pull hints as possible explanations and verify them when needed. For each blocker, report the checkout, the safe cause, the practical effect and options such as inspecting the problem in this chat or leaving it for later. A failure does not stop other pulls or impose a prerequisite on the harness. To retry specific pulls, use `uv run python system/scripts/turn.py prepare NAME [NAME ...]`.
+Give shared recovery options once after the list without combining repository lines. Treat pull hints as possible explanations and verify them when needed. For each blocker, report the checkout, the safe cause, the practical effect and options such as inspecting the problem in this chat or leaving it for later. A failure does not stop other pulls or impose a prerequisite on the harness. To retry specific pulls, use `uv run python system/scripts/turn.py prepare NAME [NAME ...]` with the names from the report.
 
-Under `repositories`, use one named entry per checkout with a `path` relative to the regular Buddy checkout. The remote URL and description are for reference. Override a path on one machine with `name: /local/checkout` in the ignored `.cache/repository-paths.yaml`. The helper checks the directory is a checkout root to avoid pulling a parent repository.
+Under `repositories`, list one entry per checkout with a `path` relative to the regular Buddy checkout. The `remote` URL and `description` are optional. The description is for reference. Pulls use the checkout’s own Git remote. The helper names each entry:
+
+- With a remote, use the repository name from the URL, such as `last-out`.
+- Without a remote, use the last component of the path.
+- If several entries would share a name, report the full `path` of each one exactly as the registry has it, such as `../last-out` and `../copies/last-out`. Use these paths in chat too.
+
+Override a path on one machine with `NAME: /local/checkout` in the ignored `.cache/repository-paths.yaml`, using the name from the report. Names always come from the registry, so an override does not change them. An override for an unknown name is reported and ignored. The helper checks the directory is a checkout root to avoid pulling a parent repository.
 
 ### Preserve manual changes
 

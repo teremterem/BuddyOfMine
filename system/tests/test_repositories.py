@@ -1,10 +1,11 @@
-import contextlib
-import io
+import re
 import subprocess
-import tempfile
+import sys
 import textwrap
-import unittest
 from pathlib import Path
+from unittest.mock import patch
+
+import pytest
 
 from system.scripts.repositories import (
     prepare,
@@ -14,11 +15,11 @@ from system.scripts.repositories import (
 )
 
 
-class RegisteredCheckoutsTest(unittest.TestCase):
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name).resolve()
+class TestRegisteredCheckouts:
+    @pytest.fixture(autouse=True)
+    def checkouts(self, tmp_path, capsys):
+        self.capsys = capsys
+        self.root = tmp_path
         self.source = self.root / "source"
         self.clone = self.root / "clone"
         self.git(self.root, "init", "-b", "main", str(self.source))
@@ -26,9 +27,8 @@ class RegisteredCheckoutsTest(unittest.TestCase):
         self.git(self.root, "clone", str(self.source), str(self.clone))
         (self.root / "domains").mkdir()
         self.register(
-            "personal:\n"
-            "  path: not-here\n"
-            f"  remote: {self.source.as_posix()}\n"
+            "- path: not-here\n"
+            "  remote: git@example.org:me/personal.git\n"
             "  description: Personal notes\n"
         )
 
@@ -65,16 +65,15 @@ class RegisteredCheckoutsTest(unittest.TestCase):
         (cache / "repository-paths.yaml").write_text(f"personal: {value}\n")
 
     def check(self, names, expected, message):
-        with contextlib.redirect_stdout(io.StringIO()) as out:
-            self.assertEqual(prepare(names, self.root), expected)
-        self.assertIn(message, out.getvalue())
+        assert prepare(names, self.root) == expected
+        assert message in self.capsys.readouterr().out
 
     def test_empty_or_commented_registry_allows_standalone_use(self):
         for entries in ("", "# No connections\n"):
             self.register(entries)
-            self.assertTrue(prepare(None, self.root))
+            assert prepare(None, self.root)
 
-    def test_unreadable_registry_reports_location(self):
+    def test_unreadable_registry_reports_location(self, subtests):
         note = self.root / "domains/README.md"
         text = note.read_text()
         for broken in (
@@ -86,41 +85,88 @@ class RegisteredCheckoutsTest(unittest.TestCase):
             "---\ntags: [guide]\n---\n",
             "---\n- repositories\n---\n",
             "---\nrepositories:\n  - item\n---\n",
+            "---\nrepositories:\n  name:\n    path: x\n---\n",
             "---\nrepositories: [\n---\n",
         ):
-            with self.subTest(broken):
+            with subtests.test(broken):
                 note.write_text(broken)
                 self.check(None, False, "Check the header of domains/README.md")
         note.unlink()
         self.check(None, False, "Check the header of domains/README.md")
 
     def test_folded_description_and_override(self):
-        self.register("personal:\n  path: x\n  description: >-\n    One\n    line.\n")
+        self.register("- path: x/personal\n  description: >-\n    One\n    line.\n")
         self.override()
-        self.assertEqual(
-            registry(self.root),
-            {"personal": {"path": "clone", "description": "One line."}},
-        )
+        assert registry(self.root) == {
+            "personal": {"path": "clone", "description": "One line."}
+        }
+
+    def test_names_come_from_remote_then_folder(self, subtests):
+        for entries, expected in (
+            ("- path: ../x\n  remote: git@example.org:me/App.git\n", ["App"]),
+            ("- path: ../x\n  remote: https://example.org/me/App/\n", ["App"]),
+            ("- path: ../x/\n", ["x"]),
+            ("- path: ../x\n  remote:\n", ["x"]),
+            # The same repository twice, then two repositories with one name.
+            (
+                "- path: ../a\n  remote: h:me/App.git\n- path: ../b\n  remote: h:me/App.git\n",
+                ["../a", "../b"],
+            ),
+            (
+                "- path: ../a\n  remote: h:me/App.git\n- path: ../b\n  remote: h:you/App\n",
+                ["../a", "../b"],
+            ),
+            (
+                "- path: ../a\n  remote: h:me/App.git\n- path: ../App\n",
+                ["../a", "../App"],
+            ),
+            # Entries without a collision keep the short name.
+            ("- path: a/x\n- path: y\n- path: b/x\n", ["a/x", "y", "b/x"]),
+            ("- description: No path\n", ["entry 1"]),
+        ):
+            with subtests.test(entries):
+                self.register(entries)
+                assert list(registry(self.root)) == expected
+
+    def test_override_and_retry_use_the_path_after_a_collision(self):
+        self.register("- path: a/x\n- path: b/x\n")
+        cache = self.root / ".cache"
+        cache.mkdir()
+        (cache / "repository-paths.yaml").write_text("x: clone\nb/x: clone\n")
+        assert prepare(["b/x"], self.root)
+        report = self.capsys.readouterr().out
+        assert "x: unknown local override" in report
+        assert "b/x: pull succeeded" in report
+        assert "a/x" not in report
+
+    def test_selected_and_unknown_names(self):
+        self.register("- path: clone\n- path: not-here\n")
+        self.check(["clone"], True, "clone: pull succeeded")
+        assert not prepare(["clone", "typo"], self.root)
+        report = self.capsys.readouterr().out
+        assert "typo: pull blocked. unknown repository" in report
+        assert "clone: pull succeeded" in report
+        assert "not-here" not in report
 
     def test_status_report_covers_every_entry_without_pulling(self):
-        self.register("personal:\n  path: clone\ngone:\n  path: not-here\nbad:\n")
+        self.register(
+            "- path: clone\n  remote: h:me/personal\n- path: gone\n- remote: h:me/bad\n"
+        )
         before = self.git(self.clone, "rev-parse", "HEAD")
         self.commit(self.source)
-        with contextlib.redirect_stdout(io.StringIO()) as out:
-            report_connected(self.root)
-        report = out.getvalue()
-        self.assertIn("personal:\n# branch.oid " + before, report)
-        self.assertIn("changes: clean\ngone: status unavailable. missing", report)
-        self.assertIn("bad: status unavailable. invalid checkout path", report)
-        self.assertEqual(self.git(self.clone, "rev-parse", "HEAD"), before)
+        report_connected(self.root)
+        report = self.capsys.readouterr().out
+        assert "personal:\n# branch.oid " + before in report
+        assert "changes: clean\ngone: status unavailable. missing" in report
+        assert "bad: status unavailable. invalid checkout path" in report
+        assert self.git(self.clone, "rev-parse", "HEAD") == before
 
     def test_startup_pulls_available_checkout_after_missing_one(self):
-        self.register("personal:\n  path: not-here\nsecond:\n  path: clone\n")
+        self.register("- path: personal\n- path: clone\n")
         self.commit(self.source)
         self.check(None, False, "personal: pull blocked. missing checkout")
-        self.assertEqual(
-            self.git(self.clone, "rev-parse", "HEAD"),
-            self.git(self.source, "rev-parse", "HEAD"),
+        assert self.git(self.clone, "rev-parse", "HEAD") == self.git(
+            self.source, "rev-parse", "HEAD"
         )
 
     def test_pull_uses_current_branch_and_keeps_nonoverlapping_edits(self):
@@ -129,30 +175,28 @@ class RegisteredCheckoutsTest(unittest.TestCase):
         edit = self.clone / "mine"
         edit.write_text("pending")
         self.commit(self.source)
-        with contextlib.redirect_stdout(io.StringIO()) as out:
-            self.assertTrue(prepare(root=self.root))
-        self.assertIn("personal: pull succeeded", out.getvalue())
-        self.assertIn("# branch.head ticket", out.getvalue())
-        self.assertIn("# branch.upstream origin/main", out.getvalue())
-        self.assertIn("# branch.ab +0 -0", out.getvalue())
-        self.assertIn("changes: untracked", out.getvalue())
-        self.assertNotIn("mine", out.getvalue())
-        self.assertEqual(self.git(self.clone, "branch", "--show-current"), "ticket")
-        self.assertEqual(
-            self.git(self.clone, "rev-parse", "HEAD"),
-            self.git(self.source, "rev-parse", "HEAD"),
+        assert prepare(root=self.root)
+        report = self.capsys.readouterr().out
+        assert "personal: pull succeeded" in report
+        assert "# branch.head ticket" in report
+        assert "# branch.upstream origin/main" in report
+        assert "# branch.ab +0 -0" in report
+        assert "changes: untracked" in report
+        assert "mine" not in report
+        assert self.git(self.clone, "branch", "--show-current") == "ticket"
+        assert self.git(self.clone, "rev-parse", "HEAD") == self.git(
+            self.source, "rev-parse", "HEAD"
         )
-        self.assertEqual(edit.read_text(), "pending")
+        assert edit.read_text() == "pending"
 
     def test_git_reports_missing_tracking_and_detached_head(self):
         self.override()
         self.git(self.clone, "branch", "--unset-upstream")
-        with contextlib.redirect_stdout(io.StringIO()) as out:
-            self.assertFalse(prepare(root=self.root))
-        report = out.getvalue()
-        self.assertRegex(report, r"^personal: pull FAILED \(exit [1-9][0-9]*\)")
-        self.assertIn("missing upstream", report)
-        self.assertTrue(report.endswith("changes: clean\n"))
+        assert not prepare(root=self.root)
+        report = self.capsys.readouterr().out
+        assert re.search(r"^personal: pull FAILED \(exit [1-9][0-9]*\)", report)
+        assert "missing upstream" in report
+        assert report.endswith("changes: clean\n")
         self.git(self.clone, "switch", "--detach")
         self.check(None, False, "detached HEAD")
 
@@ -163,13 +207,13 @@ class RegisteredCheckoutsTest(unittest.TestCase):
         self.git(self.source, "add", private)
         self.commit(self.source)
         (self.clone / private).write_text("mine")
-        with contextlib.redirect_stdout(io.StringIO()) as out:
-            self.assertFalse(prepare(root=self.root))
-        self.assertIn("Review the edits", out.getvalue())
-        self.assertIn("changes: untracked", out.getvalue())
-        self.assertIn("# branch.ab +0 -1", out.getvalue())
-        self.assertNotIn(private, out.getvalue())
-        self.assertEqual((self.clone / private).read_text(), "mine")
+        assert not prepare(root=self.root)
+        report = self.capsys.readouterr().out
+        assert "Review the edits" in report
+        assert "changes: untracked" in report
+        assert "# branch.ab +0 -1" in report
+        assert private not in report
+        assert (self.clone / private).read_text() == "mine"
 
     def test_pull_honors_configured_merge(self):
         self.override()
@@ -182,10 +226,9 @@ class RegisteredCheckoutsTest(unittest.TestCase):
         (self.clone / "local").touch()
         self.git(self.clone, "add", "local")
         self.commit(self.clone)
-        self.assertTrue(prepare(root=self.root))
-        self.assertEqual(
-            self.git(self.clone, "rev-parse", "HEAD^2"),
-            self.git(self.source, "rev-parse", "HEAD"),
+        assert prepare(root=self.root)
+        assert self.git(self.clone, "rev-parse", "HEAD^2") == self.git(
+            self.source, "rev-parse", "HEAD"
         )
 
     def test_invalid_override_and_nested_path(self):
@@ -196,9 +239,6 @@ class RegisteredCheckoutsTest(unittest.TestCase):
         self.check(None, False, "invalid checkout root")
 
     def test_buddy_startup_decision_still_pulls_connected_checkout(self):
-        import sys
-        from unittest.mock import patch
-
         self.override()
         self.commit(self.source)
         scripts = Path(__file__).resolve().parents[1] / "scripts"
@@ -209,13 +249,12 @@ class RegisteredCheckoutsTest(unittest.TestCase):
                 patch.object(turn.parallel, "regular", return_value=self.root),
                 patch.object(turn.parallel, "begin", side_effect=SystemExit("pending")),
                 patch.object(turn, "report_buddy") as report,
-                self.assertRaisesRegex(SystemExit, "pending"),
+                pytest.raises(SystemExit, match="pending"),
             ):
                 turn.start(None)
             report.assert_called_once_with()
-        self.assertEqual(
-            self.git(self.clone, "rev-parse", "HEAD"),
-            self.git(self.source, "rev-parse", "HEAD"),
+        assert self.git(self.clone, "rev-parse", "HEAD") == self.git(
+            self.source, "rev-parse", "HEAD"
         )
 
     def test_clean_then_mixed_changes_without_paths(self):
@@ -226,11 +265,11 @@ class RegisteredCheckoutsTest(unittest.TestCase):
         self.git(self.clone, "add", "--", edit.name)
         edit.write_text("more edits")
         (self.clone / "unlisted").touch()
-        with contextlib.redirect_stdout(io.StringIO()) as out:
-            self.assertTrue(prepare(root=self.root))
-        self.assertIn("changes: staged, unstaged, untracked", out.getvalue())
-        self.assertNotIn("private", out.getvalue())
-        self.assertNotIn("unlisted", out.getvalue())
+        assert prepare(root=self.root)
+        report = self.capsys.readouterr().out
+        assert "changes: staged, unstaged, untracked" in report
+        assert "private" not in report
+        assert "unlisted" not in report
 
     def test_rename_source_cannot_become_header_and_conflicts_are_distinct(self):
         data = (
@@ -239,13 +278,11 @@ class RegisteredCheckoutsTest(unittest.TestCase):
             b"# branch.head sensitive\0"
             b"u UU N... private\0"
         )
-        self.assertEqual(
-            status_summary(data), "# branch.head ticket\nchanges: staged, conflicts"
+        assert (
+            status_summary(data) == "# branch.head ticket\nchanges: staged, conflicts"
         )
 
     def test_status_failure_does_not_relabel_successful_pull(self):
-        from unittest.mock import patch
-
         self.override()
         run = subprocess.run
 

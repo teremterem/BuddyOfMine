@@ -10,8 +10,14 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "pytest>=9.2.0",
     "ruff>=0.17.7",
 ]
+
+[tool.pytest]
+minversion = "9.0"
+pythonpath = ["."]
+testpaths = ["system/tests"]
 
 [tool.ruff]
 include = ["*.py"]

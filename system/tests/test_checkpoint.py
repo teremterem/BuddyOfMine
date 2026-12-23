@@ -1,14 +1,13 @@
-import contextlib
 import json
 import os
 import runpy
 import subprocess
 import sys
-import tempfile
-import unittest
 from pathlib import Path
 from threading import Barrier
 from unittest.mock import patch
+
+import pytest
 
 scripts = Path(__file__).resolve().parents[1] / "scripts"
 with patch.object(sys, "path", [str(scripts), *sys.path]):
@@ -25,31 +24,26 @@ def git(*args):
     ).strip()
 
 
-class RitualReportTest(unittest.TestCase):
-    def test_rejects_task_matches(self):
-        result = subprocess.run(
-            [sys.executable, scripts / "ritual-reports.py", "task-matches"],
-            check=False,
-            capture_output=True,
-            text=True,
-        )
-        self.assertEqual(result.returncode, 2)
-        self.assertIn("invalid choice", result.stderr)
+def test_rejects_task_matches():
+    result = subprocess.run(
+        [sys.executable, scripts / "ritual-reports.py", "task-matches"],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 2
+    assert "invalid choice" in result.stderr
 
 
-class CheckpointTest(unittest.TestCase):
-    def setUp(self):
-        self.enterContext(
-            patch.dict(
-                os.environ,
-                BUDDY_TIMEZONE="Etc/GMT-2",
-            )
-        )
-        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.enterContext(contextlib.chdir(root))
+class TestCheckpoint:
+    @pytest.fixture(autouse=True)
+    def repo(self, tmp_path, monkeypatch):
+        root = tmp_path
+        monkeypatch.setenv("BUDDY_TIMEZONE", "Etc/GMT-2")
+        monkeypatch.chdir(root)
         git("init", "--bare", "remote")
         git("init", "-b", "main", "local")
-        self.enterContext(contextlib.chdir(root / "local"))
+        monkeypatch.chdir(root / "local")
         git("config", "user.name", "Test")
         git("config", "user.email", "test@example.invalid")
         git("config", "commit.gpgsign", "false")
@@ -77,14 +71,12 @@ class CheckpointTest(unittest.TestCase):
             "mergeable": "UNKNOWN",
             "statusCheckRollup": [],
         }
-        self.enterContext(
-            patch.object(
-                checkpoint, "github_url", return_value="https://github.com/test/repo"
-            )
+        monkeypatch.setattr(
+            checkpoint, "github_url", lambda: "https://github.com/test/repo"
         )
-        self.enterContext(patch.object(checkpoint, "output", self.output))
-        self.enterContext(patch.object(finish, "output", self.output))
-        self.enterContext(patch.object(finish, "record", self.record))
+        monkeypatch.setattr(checkpoint, "output", self.output)
+        monkeypatch.setattr(finish, "output", self.output)
+        monkeypatch.setattr(finish, "record", self.record)
 
     def commit(self, message):
         git("add", "--all")
@@ -103,10 +95,10 @@ class CheckpointTest(unittest.TestCase):
         if args[0] == "git":
             return git(*args[1:])
         if args[:3] == ("gh", "repo", "view"):
-            self.assertEqual(args[3], "test/repo")
+            assert args[3] == "test/repo"
             return json.dumps({"nameWithOwner": "test/repo", "isPrivate": True})
         if args[:3] == ("gh", "pr", "view"):
-            self.assertEqual(args[args.index("--repo") + 1], "test/repo")
+            assert args[args.index("--repo") + 1] == "test/repo"
             return json.dumps(self.pr)
         if "GET" in args:
             for draft in self.drafts:
@@ -148,51 +140,49 @@ class CheckpointTest(unittest.TestCase):
         summary.parent.mkdir(parents=True)
         summary.write_text(marker)
         self.commit("summary only")
-        self.assertFalse(finish.recorded(marker))
+        assert not finish.recorded(marker)
         entry = Path("journal/2026/12/17.md")
         entry.parent.mkdir(parents=True)
         entry.write_text(marker)
         self.commit("journal entry")
-        self.assertTrue(finish.recorded(marker))
+        assert finish.recorded(marker)
 
     def test_lost_creation_response_and_completed_retry(self):
-        with self.assertRaisesRegex(SystemExit, "Lost response"):
+        with pytest.raises(SystemExit, match="Lost response"):
             self.run_finish()
         self.run_finish()
         self.run_finish()
-        self.assertEqual(len(self.drafts), 1)
-        self.assertEqual(self.drafts[0]["title"], "2026-12-12T145021+0200")
+        assert len(self.drafts) == 1
+        assert self.drafts[0]["title"] == "2026-12-12T145021+0200"
         entries = Path("journal/day.md").read_text().splitlines()
-        self.assertEqual(len(entries), 2)
-        self.assertIn(f"[PR #1]({self.pr['url']})", entries[0])
-        self.assertIn(f"[PR #2]({self.drafts[0]['html_url']})", entries[1])
-        self.assertEqual(git("rev-parse", self.pr["title"]), self.merge)
-        self.assertEqual(git("rev-list", "--count", self.merge + "..origin/main"), "2")
+        assert len(entries) == 2
+        assert f"[PR #1]({self.pr['url']})" in entries[0]
+        assert f"[PR #2]({self.drafts[0]['html_url']})" in entries[1]
+        assert git("rev-parse", self.pr["title"]) == self.merge
+        assert git("rev-list", "--count", self.merge + "..origin/main") == "2"
 
     def test_descriptive_title_uses_only_creation_timestamp(self):
         tag = self.pr["title"]
         self.pr["title"] += " — Changes to approval rules"
         opened = dict(self.pr, state="OPEN", mergeCommit=None, baseRefOid=self.merge)
-        self.assertEqual(
-            checkpoint.inspect(1, False, preparing=True, current=opened), opened
-        )
-        with self.assertRaisesRegex(SystemExit, "Lost response"):
+        assert checkpoint.inspect(1, False, preparing=True, current=opened) == opened
+        with pytest.raises(SystemExit, match="Lost response"):
             self.run_finish()
         self.run_finish()
-        self.assertEqual(git("rev-parse", tag), self.merge)
-        self.assertIn(self.merge, git("ls-remote", "origin", "refs/tags/" + tag))
+        assert git("rev-parse", tag) == self.merge
+        assert self.merge in git("ls-remote", "origin", "refs/tags/" + tag)
 
     def test_wrong_timestamp_blocks_completion(self):
         self.pr["title"] += "0 extra digit"
-        with self.assertRaisesRegex(SystemExit, "title"):
+        with pytest.raises(SystemExit, match="title"):
             self.run_finish()
-        self.assertFalse(git("tag", "--list"))
+        assert not git("tag", "--list")
 
     def test_collision(self):
         git("tag", self.pr["title"], self.main)
-        with self.assertRaisesRegex(SystemExit, "collision"):
+        with pytest.raises(SystemExit, match="collision"):
             self.run_finish()
-        self.assertEqual(git("rev-parse", "HEAD"), self.main)
+        assert git("rev-parse", "HEAD") == self.main
 
     def test_tree_difference(self):
         Path("new.md").write_text("new work")
@@ -205,22 +195,19 @@ class CheckpointTest(unittest.TestCase):
             patch.object(finish, "pull", return_value={"html_url": "review"}) as pull,
         ):
             finish.synchronize("test/repo", "url", "tag", tip, self.merge)
-            self.assertEqual(pull.call_args.args[1:3], ("main", "curated"))
-        self.assertEqual(
-            json.loads(report.read_text()),
-            {
-                "step": "synchronization",
-                "outcome": "decision",
-                "url": "review",
-                "merged": self.merge,
-            },
-        )
-        self.assertEqual(git("rev-parse", "HEAD"), tip)
+            assert pull.call_args.args[1:3] == ("main", "curated")
+        assert json.loads(report.read_text()) == {
+            "step": "synchronization",
+            "outcome": "decision",
+            "url": "review",
+            "merged": self.merge,
+        }
+        assert git("rev-parse", "HEAD") == tip
 
-    def test_recovery_resumes_only_this_checkpoint(self):
+    def test_recovery_resumes_only_this_checkpoint(self, monkeypatch, subtests):
         saved = Path(".cache/finish-test.json")
         saved.parent.mkdir(exist_ok=True)
-        self.enterContext(patch.object(finish.turn, "dirty", return_value=False))
+        monkeypatch.setattr(finish.turn, "dirty", lambda *_: False)
         for message, resumes in [
             (finish.turn.commit_message("Record checkpoint #1", "test"), 1),
             (finish.turn.commit_message("Record successor of #1", "test"), 1),
@@ -228,11 +215,11 @@ class CheckpointTest(unittest.TestCase):
         ]:
             saved.write_text(json.dumps({"message": message, "head": "a" * 40}))
             with (
-                self.subTest(message),
+                subtests.test(message),
                 patch.object(finish.subprocess, "run") as run,
             ):
                 finish.recover(1)
-                self.assertEqual(run.call_count, resumes)
+                assert run.call_count == resumes
 
     def test_interrupted_main_push(self):
         real = finish.turn.git
@@ -244,40 +231,37 @@ class CheckpointTest(unittest.TestCase):
 
         with (
             patch.object(finish.turn, "git", interrupt),
-            self.assertRaisesRegex(SystemExit, "Interrupted push"),
+            pytest.raises(SystemExit, match="Interrupted push"),
         ):
             self.run_finish()
-        self.assertEqual(git("rev-parse", "HEAD"), self.merge)
-        with self.assertRaisesRegex(SystemExit, "Lost response"):
+        assert git("rev-parse", "HEAD") == self.merge
+        with pytest.raises(SystemExit, match="Lost response"):
             self.run_finish()
-        self.assertEqual(git("rev-list", "--count", self.merge + "..origin/main"), "1")
+        assert git("rev-list", "--count", self.merge + "..origin/main") == "1"
 
     def test_mixed_changes(self):
         for name in ("one.md", "two.md"):
             Path(name).write_text("other")
         self.commit(finish.turn.commit_message("Preserve manual changes", "test"))
         git("push", "origin", "main")
-        with self.assertRaisesRegex(SystemExit, "ordinary manual-change"):
+        with pytest.raises(SystemExit, match="ordinary manual-change"):
             retire_review.retire(git("rev-parse", "HEAD"))
-        self.assertFalse(Path("archive").exists())
+        assert not Path("archive").exists()
 
-    def test_review_in_nested_domain(self):
-        self.check_review(Path("domains/tools/reviews/example.md"))
-
-    def test_review_at_domain_root(self):
-        self.check_review(Path("domains/example.md"))
-
-    def check_review(self, domain):
+    @pytest.mark.parametrize(
+        "domain",
+        [
+            pytest.param(Path("domains/tools/reviews/example.md"), id="nested"),
+            pytest.param(Path("domains/example.md"), id="root"),
+        ],
+    )
+    def test_review(self, domain, monkeypatch, subtests):
         items = retire_review.items
         domain.parent.mkdir(parents=True)
         index = items.UNPLANNED
         index.parent.mkdir()
-        self.enterContext(
-            patch.object(
-                retire_review,
-                "github_url",
-                return_value="https://github.com/example/notebook",
-            )
+        monkeypatch.setattr(
+            retire_review, "github_url", lambda: "https://github.com/example/notebook"
         )
         url = "https://github.com/example/notebook/pull/94"
         label = f"- [ ] Review the rename. [PR #94]({url}), [commit {self.main[:7]}]({url}/commits/{self.main}). "
@@ -291,12 +275,12 @@ class CheckpointTest(unittest.TestCase):
         notes = items.read_notes()
         entries = list(items.entries(notes))
         for pr_label in ("Standing PR", "PR #93"):
-            with self.subTest(pr_label=pr_label):
+            with subtests.test(pr_label=pr_label):
                 alternate = {
                     path: [line.replace("[PR #94]", f"[{pr_label}]") for line in lines]
                     for path, lines in notes.items()
                 }
-                with self.assertRaisesRegex(SystemExit, "ordinary manual-change"):
+                with pytest.raises(SystemExit, match="ordinary manual-change"):
                     retire_review.verify_pair(alternate, entries)
         with (
             patch.object(
@@ -304,7 +288,7 @@ class CheckpointTest(unittest.TestCase):
                 "github_url",
                 return_value="https://github.com/example/other",
             ),
-            self.assertRaises(SystemExit),
+            pytest.raises(SystemExit),
         ):
             retire_review.verify_pair(notes, entries)
         self.commit("review")
@@ -314,80 +298,87 @@ class CheckpointTest(unittest.TestCase):
         sha = git("rev-parse", "HEAD")
         retire_review.retire(sha)
         files = list(Path("archive").rglob("*.md"))
-        self.assertEqual(len(files), 2)
+        assert len(files) == 2
         for src, target in [files, files[::-1]]:
-            self.assertIn(items.item_link("ABCDE", src, target), src.read_text())
-        self.assertNotIn("ABCDE", domain.read_text() + index.read_text())
+            assert items.item_link("ABCDE", src, target) in src.read_text()
+        assert "ABCDE" not in domain.read_text() + index.read_text()
         (summary,) = Path("journal/manual-changes").rglob("*.md")
-        self.assertIn(f"[Preservation commit {sha[:7]}]", summary.read_text())
+        assert f"[Preservation commit {sha[:7]}]" in summary.read_text()
 
 
-class FeedbackTest(unittest.TestCase):
-    def test_parallel_and_head_guard(self):
-        barrier = Barrier(5, timeout=5)
+def test_parallel_and_head_guard():
+    barrier = Barrier(5, timeout=5)
 
-        def api(*args):
-            if args[2].endswith("/pulls/1"):
-                return json.dumps(
-                    {
-                        "state": "open",
-                        "base": {"ref": "curated", "repo": {"full_name": "test/repo"}},
-                        "head": {
-                            "ref": "main",
-                            "sha": "changed",
-                            "repo": {"full_name": "test/repo"},
-                        },
-                    }
-                )
-            barrier.wait()
-            return ""
+    def api(*args):
+        if args[2].endswith("/pulls/1"):
+            return json.dumps(
+                {
+                    "state": "open",
+                    "base": {"ref": "curated", "repo": {"full_name": "test/repo"}},
+                    "head": {
+                        "ref": "main",
+                        "sha": "changed",
+                        "repo": {"full_name": "test/repo"},
+                    },
+                }
+            )
+        barrier.wait()
+        return ""
 
+    with (
+        patch.dict(
+            reports["feedback"].__globals__,
+            output=api,
+            private_repo=lambda: "test/repo",
+        ),
+        pytest.raises(SystemExit, match="revision changed"),
+    ):
+        reports["feedback"](1, "original")
+
+
+@pytest.mark.parametrize(
+    ("repo", "private"),
+    [
+        pytest.param("test/repo", False, id="public"),
+        pytest.param("test/other", True, id="redirected"),
+    ],
+)
+def test_rejects_unsafe_origin_before_pr_lookup(monkeypatch, repo, private):
+    monkeypatch.setattr(
+        checkpoint, "github_url", lambda: "https://github.com/test/repo"
+    )
+    data = json.dumps({"nameWithOwner": repo, "isPrivate": private})
+    with patch.object(checkpoint, "output", return_value=data) as call:
+        with pytest.raises(SystemExit, match="private notebook"):
+            checkpoint.standing()
+        call.assert_called_once_with(
+            "gh",
+            "repo",
+            "view",
+            "test/repo",
+            "--json",
+            "nameWithOwner,isPrivate",
+        )
+
+
+def test_explicit_target_and_wrong_response(monkeypatch):
+    monkeypatch.setattr(checkpoint, "private_repo", lambda: "test/repo")
+    row = {
+        "number": 1,
+        "url": "https://github.com/test/repo/pull/1",
+        "isCrossRepository": False,
+    }
+    with patch.object(checkpoint, "output", return_value=json.dumps([row])) as call:
+        assert checkpoint.standing() == [row]
+        args = call.call_args.args
+        assert args[args.index("--repo") + 1] == "test/repo"
+    row["url"] = "https://github.com/test/other/pull/1"
+    for command, data in (
+        (checkpoint.standing, [row]),
+        (lambda: checkpoint.snapshot(1), row),
+    ):
         with (
-            patch.dict(
-                reports["feedback"].__globals__,
-                output=api,
-                private_repo=lambda: "test/repo",
-            ),
-            self.assertRaisesRegex(SystemExit, "revision changed"),
+            patch.object(checkpoint, "output", return_value=json.dumps(data)),
+            pytest.raises(SystemExit, match="not match"),
         ):
-            reports["feedback"](1, "original")
-
-
-class TargetTest(unittest.TestCase):
-    @patch.object(checkpoint, "github_url", return_value="https://github.com/test/repo")
-    def test_rejects_public_or_redirected_origin_before_pr_lookup(self, _url):
-        for repo, private in (("test/repo", False), ("test/other", True)):
-            data = json.dumps({"nameWithOwner": repo, "isPrivate": private})
-            with patch.object(checkpoint, "output", return_value=data) as call:
-                with self.assertRaisesRegex(SystemExit, "private notebook"):
-                    checkpoint.standing()
-                call.assert_called_once_with(
-                    "gh",
-                    "repo",
-                    "view",
-                    "test/repo",
-                    "--json",
-                    "nameWithOwner,isPrivate",
-                )
-
-    @patch.object(checkpoint, "private_repo", return_value="test/repo")
-    def test_explicit_target_and_wrong_response(self, _repo):
-        row = {
-            "number": 1,
-            "url": "https://github.com/test/repo/pull/1",
-            "isCrossRepository": False,
-        }
-        with patch.object(checkpoint, "output", return_value=json.dumps([row])) as call:
-            self.assertEqual(checkpoint.standing(), [row])
-            args = call.call_args.args
-            self.assertEqual(args[args.index("--repo") + 1], "test/repo")
-        row["url"] = "https://github.com/test/other/pull/1"
-        for command, data in (
-            (checkpoint.standing, [row]),
-            (lambda: checkpoint.snapshot(1), row),
-        ):
-            with (
-                patch.object(checkpoint, "output", return_value=json.dumps(data)),
-                self.assertRaisesRegex(SystemExit, "not match"),
-            ):
-                command()
+            command()

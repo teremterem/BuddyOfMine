@@ -13,7 +13,7 @@ Use this ritual when proposing instruction changes or changing Buddy itself. Edi
 ## Implementation and verification
 
 - Apply the change and update dependent procedures and links. Keep AGENTS focused on standing rules and short pointers. Put procedural detail in the relevant ritual.
-- Cover every repository script with automated tests. When adding a script or changing behavior, add or update tests for the affected behavior. Run the affected tests before committing, including for test-only edits. Run the full suite with `uv run python -m unittest discover -s system/tests` when changes span helpers.
+- Cover every repository script with automated tests. When adding a script or changing behavior, add or update tests for the affected behavior. Run the affected tests before committing, including for test-only edits. Run the full suite with `uv run pytest` when changes span helpers.
 - Document implemented script behavior in the [scripts guide](../scripts/README.md). Keep setup and usage in the relevant user guide. Even for documentation-only changes, check the described behavior against the implementation.
 - Verify the result against the request in the repository. For instruction changes, trace the affected paths from their triggers through completion.
 
