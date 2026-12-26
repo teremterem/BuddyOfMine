@@ -1,19 +1,19 @@
 """Locate Buddy comments and flag manual changes for follow-up.
 
-The comments command reports locations only. The summary command creates a draft from
-a preservation commit, keeping private draft contents out of the public report.
+The comments command reports locations only. The summary command reports what changed
+in a preservation commit and prepares its journal entry, keeping private draft contents
+out of both.
 """
 
 import argparse
 import os
 import re
 import subprocess
-from datetime import UTC, datetime
 from difflib import SequenceMatcher
 from pathlib import Path
 
+import journal_tools
 from items import ROOT
-from notebook import github_url, notebook_time
 from turn import git
 
 
@@ -22,33 +22,69 @@ def comments(lines):
 
     A quoted marker owns subsequent quoted lines up to the next marker. Inline
     comments occupy one line. Ignore fenced and indented code and mask inline code
-    before looking for markers.
+    before looking for markers. Measure indented code from the enclosing list item,
+    so nested items and their quotes stay eligible.
     """
     fence = None
+    # Columns where the text of each enclosing list item starts, outermost first.
+    items = []
+    # Indented code can't interrupt a paragraph, so indented lines may continue one.
+    paragraph = False
     i = 0
     while i < len(lines):
-        line = lines[i]
-        delimiter = re.match(r"^\s*(`{3,}|~{3,})(.*)$", line)
-        if delimiter:
-            if not fence:
-                fence = delimiter[1]
-            elif delimiter[1].startswith(fence) and not delimiter[2].strip():
+        line = lines[i].expandtabs(4)
+        text = line.lstrip()
+        delimiter = re.match(r"^(`{3,}|~{3,})(.*)$", text)
+        if fence:
+            if (
+                delimiter
+                and delimiter[1].startswith(fence)
+                and not delimiter[2].strip()
+            ):
                 fence = None
-        elif not fence and not line.startswith(("    ", "\t")):
-            prose = re.sub(r"(`+).*?\1", lambda m: " " * len(m[0]), line)
-            if re.match(r"^> @buddy\s+\S", prose) or prose.strip() == "> @buddy":
-                end = i + 1
-                while (
-                    end < len(lines)
-                    and lines[end].startswith(">")
-                    and not re.match(r"^> @buddy\b", lines[end])
-                ):
-                    end += 1
-                yield i, end - 1
-                i = end
+            i += 1
+            continue
+        if not text:
+            paragraph = False
+            i += 1
+            continue
+        indent = len(line) - len(text)
+        while items and indent < items[-1]:
+            items.pop()
+        if delimiter:
+            fence = delimiter[1]
+            paragraph = False
+            i += 1
+            continue
+        if indent - (items[-1] if items else 0) >= 4:
+            if not paragraph:
+                i += 1
                 continue
-            if re.search(r"\S.*? @buddy\s+\S", prose):
-                yield i, i
+        elif re.match(r"^([-*_])( *\1){2,} *$", text):
+            paragraph = False
+            i += 1
+            continue
+        else:
+            while marker := re.match(r"^(?:[-*+]|\d{1,9}[.)]) {1,4}(?=\S)", text):
+                indent += len(marker[0])
+                items.append(indent)
+                text = text[len(marker[0]) :]
+        paragraph = not re.match(r"^#{1,6} ", text)
+        prose = re.sub(r"(`+).*?\1", lambda m: " " * len(m[0]), line)
+        quote = prose[len(line) - len(text) :]
+        if re.match(r"^> @buddy(\s+\S|\s*$)", quote):
+            end = i + 1
+            while (
+                end < len(lines)
+                and lines[end].lstrip().startswith(">")
+                and not re.match(r"^\s*> @buddy\b", lines[end])
+            ):
+                end += 1
+            yield i, end - 1
+            i = end
+            continue
+        if re.search(r"\S.*? @buddy\s+\S", prose):
+            yield i, i
         i += 1
 
 
@@ -56,22 +92,30 @@ def pickup():
     # Search private text for the literal marker first. Only report eligible locations.
     """Print one-based comment ranges and a total for matching Markdown files.
 
-    Use ripgrep to narrow the search to literal markers, skip symlinks and treat an
-    empty search result as a successful scan.
+    Use Git to narrow the search to literal markers in tracked and new files. Leave
+    out ignored files, hidden folders and symlinks. Treat an empty search result as a
+    successful scan.
     """
+    # This normally runs in the chat's own worktree, so it sees the user's local edits
+    # only after they have been committed and pushed with the user's permission.
     result = subprocess.run(
         [
-            "rg",
+            "git",
+            "grep",
+            # Mostly a precaution, since a chat worktree starts with every note tracked.
+            # It matters for a note created earlier in the same turn, or when someone
+            # runs the search directly in the regular checkout.
+            "--untracked",
+            "--no-recurse-submodules",
+            "--no-color",
             "--files-with-matches",
             "--null",
-            "--hidden",
-            "-g",
-            "!**/.*/**",
-            "-g",
-            "*.md",
+            "-I",
             "-F",
             "@buddy",
-            ".",
+            "--",
+            "*.md",
+            ":(exclude,glob)**/.*/**",
         ],
         check=False,
         capture_output=True,
@@ -157,28 +201,17 @@ def matching_passages(removed):
 
 
 def summary(sha):
-    """Draft a dated report for a preservation commit relative to its parent.
+    """Report a preservation commit relative to its parent and open its journal entry.
 
     Track renames across the privacy boundary. For private Markdown, report possible
-    comment edits separately using changed ranges. Preserve any existing report so
-    reruns cannot overwrite a completed explanation.
+    comment edits separately using changed ranges. Reruns keep a written description.
     """
     if not re.fullmatch("[0-9a-f]{7,40}", sha):
         raise SystemExit("Supply a preservation commit SHA.")
     sha = git("rev-parse", "--verify", sha + "^{commit}").decode().strip()
     parent = sha + "^"
-    stamp = int(git("show", "-s", "--format=%ct", sha))
-    day = notebook_time(datetime.fromtimestamp(stamp, UTC))
-    path = Path(f"journal/manual-changes/{day:%Y/%m/%d}/{sha}.md")
     records = iter(git("diff", "--name-status", "-M", "-z", parent, sha).split(b"\0"))
-    lines = [
-        f"# Manual changes on {day:%Y-%m-%d}",
-        "",
-        f"[Preservation commit {sha[:7]}]({github_url()}/commit/{sha})",
-        "",
-    ]
     removed = {}
-    private_changed = False
     for status in records:
         if not status:
             break
@@ -188,9 +221,8 @@ def summary(sha):
         new = None if status == b"D" else last
         private = last.parts[0] == "backstage"
         old_private = first.parts[0] == "backstage"
-        private_changed |= private or old_private
         if not private:
-            lines.append(f"- {status.decode()} `{last}`")
+            print(f"{status.decode()} {last}")
         elif not new or last.suffix != ".md":
             continue
         if last.suffix != ".md":
@@ -239,16 +271,13 @@ def summary(sha):
                     if line and not line.startswith(("#", "- [", "```")):
                         removed.setdefault(line, []).append((last, pos + 1))
         for finding in findings(before, after):
-            lines.append(f"  - {finding}")
+            print(f"  {finding}")
     for match in matching_passages(removed):
         print("Possible scope:", match)
-    if private_changed:
-        lines.extend(["", "The commit included changes in backstage."])
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if not path.exists():
-        with path.open("x") as stream:
-            stream.write("\n".join(lines) + "\n")
-    print("Summary:", path, "(complete the public explanation and check findings)")
+    journal_tools.open_manual(sha)
+    print(
+        f"Check the findings, then describe the changes: journal_tools.py manual {sha}"
+    )
 
 
 if __name__ == "__main__":

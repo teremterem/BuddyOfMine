@@ -7,13 +7,16 @@ import shlex
 import subprocess
 import sys
 from contextlib import contextmanager
-from datetime import UTC, datetime
 from pathlib import Path
 from time import perf_counter
 
 import buddy_tools
+import items
+import journal_tools
+import notebook
 import parallel
 from notebook import notebook_time
+from parallel import commit_message
 
 
 @contextmanager
@@ -62,14 +65,36 @@ def prepare_connected(root):
     prepare(root=root)
 
 
+def report_buddy():
+    """Report Git status for the regular checkout and this chat's worktree."""
+    from repositories import report_status
+
+    name = parallel.buddy_name()
+    root = parallel.regular()
+    print(f"{name} regular checkout:\n{report_status(root)}", flush=True)
+    if Path.cwd() != root:
+        print(f"{name} chat worktree:\n{report_status(Path.cwd())}", flush=True)
+
+
+def end(published=None):
+    """Refresh the regular checkout, then report every checkout without pulling others."""
+    parallel.end(published)
+    from repositories import report_connected
+
+    report_buddy()
+    report_connected(parallel.regular())
+
+
 def start(args):
     """Enter a clean detached checkout and report instruction changes."""
     try:
         before, root = parallel.begin(args, preserve)
     except SystemExit:
-        # A Buddy-only startup decision must not suppress connected pulls.
+        # A Buddy-only startup decision must not suppress other reports or pulls.
+        report_buddy()
         prepare_connected(parallel.regular())
         raise
+    report_buddy()
     prepare_connected(root)
     buddy_tools.prepare()
     after = head()
@@ -92,9 +117,10 @@ def start(args):
         print("Read updated instructions:\n" + instructions.decode().rstrip())
     version = digest(git("ls-tree", "-r", "-z", after, "--", *paths))
     print(f"Instruction version {version[:16]}")
+    journal_tools.report_pending()
     state = "Pending hook fixes" if dirty() else "Clean checkout"
     print(f"{state}. HEAD {after}")
-    model = shlex.quote(getattr(args, "model", None) or "<actual model>")
+    model = shlex.quote(args.model or "<actual model>")
     print(
         "Follow system/rituals/capture.md. Even a read-only question needs a journal entry. "
         "Finish once per ordinary turn in the chat worktree with the entry on stdin:\n"
@@ -122,7 +148,7 @@ def preserve(start_head, model):
         "--quiet",
         "--no-verify",
         "-m",
-        f"Preserve manual changes ({model})",
+        commit_message(parallel.PRESERVED, model),
     )
     commit = head()
     print(
@@ -152,10 +178,11 @@ def validate_preservation(start_head, commit):
             "Record the validation findings and address them in the follow-up commit.",
             flush=True,
         )
-    timestamp = int(git("show", "-s", "--format=%ct", commit))
-    day = notebook_time(datetime.fromtimestamp(timestamp, UTC))
+    journal_tools.open_manual(commit)
     print(
-        f"Summary path: journal/manual-changes/{day:%Y/%m/%d}/{commit}.md", flush=True
+        f"The journal entry for {commit} waits for a description. Follow Handle "
+        "uncommitted changes, then run journal_tools.py manual before finishing.",
+        flush=True,
     )
 
 
@@ -176,50 +203,144 @@ def advance(args):
         print(f"Updated turn HEAD {args.head}", flush=True)
 
 
+def plan_items(page, drafts):
+    """Reconcile items in memory and close the checked ones into a journal page.
+
+    Return the checked lines by ID and the note changes to save. Leave items checked
+    in a manual commit that another chat is still describing.
+    """
+    elsewhere = journal_tools.handled_elsewhere(drafts)
+
+    def skip(key, line):
+        return key in elsewhere or journal_tools.label(line) in elsewhere
+
+    try:
+        with items.locked():
+            notes = items.read_notes()
+            originals = items.original_text(notes)
+            closed = items.read_closures()
+            assigned = items.update(notes, "sync", None, None, closed)
+            rows = items.close(notes, page, closed, skip)
+            changes = items.planned_changes(notes, originals)
+    except ValueError as error:
+        raise SystemExit(str(error)) from None
+    for key, domain, priority in assigned:
+        print(f"New item {key} | {domain} | {'closed' if key in rows else priority}")
+    items.report_waiting(notes)
+    planned = {
+        str(path): {
+            "before": digest((originals[path] or "").encode()),
+            "content": content,
+        }
+        for path, content in changes.items()
+    }
+    return rows, planned
+
+
+def write_items(state, path):
+    """Save the planned note changes once, continuing after an interruption."""
+    with items.locked():
+        for name, change in state.get("items", {}).items():
+            note = Path(name)
+            current = digest(note.read_bytes() if note.exists() else b"")
+            if current == digest((change["content"] or "").encode()):
+                continue
+            if current != change["before"]:
+                raise SystemExit(
+                    f"{name} changed since the finish was prepared. Restore its earlier "
+                    "contents, resume, then make the change again."
+                )
+            items.write_note(note, change["content"])
+    state["items"] = {}
+    parallel.save(path, state)
+
+
+def compose_entries(kind, body, drafts, rows):
+    """Order this finish's entries and put each closed item where it was checked.
+
+    The user's own edits come first, then the request, then what was deleted. An item
+    the user checked by hand belongs to that manual change. The rest belong to the
+    request. Everything deleted in one commit shares one entry. Deletions without a
+    commit are Buddy's own and land together in the one this finish creates.
+    """
+    rows = dict(rows)
+    manual, deleted = [], {}
+    for _, draft in drafts:
+        if draft["type"] == notebook.DELETED:
+            deleted.setdefault(draft["commit"], []).append(draft)
+            continue
+        text = journal_tools.render_manual(draft)
+        checked = journal_tools.checked_by_hand(draft["commit"])
+        by_hand = [
+            rows.pop(key)
+            for key, row in list(rows.items())
+            if key in checked or journal_tools.label(row.splitlines()[0]) in checked
+        ]
+        manual.append((draft["type"], journal_tools.with_closed(text, by_hand)))
+    request = (kind, journal_tools.with_closed(body, list(rows.values())))
+    deletions = [
+        (notebook.DELETED, journal_tools.render_deleted(group))
+        for group in deleted.values()
+    ]
+    return [*manual, request, *deletions]
+
+
 def finish(args):
     """Prepare a resumable finish from CLI arguments and a journal body on stdin.
 
-    Verify HEAD and hook configuration before formatting the prospective journal in
-    memory. Save its expected hashes and commit message exclusively, then delegate the
-    actual write, commit and push to resume.
+    Verify HEAD and hook configuration, then plan the item changes and format the
+    prospective journal in memory. Save both with the commit message exclusively, then
+    delegate the actual writes, commit and push to resume.
     """
     if head() != args.head:
         raise SystemExit(
             "HEAD changed. Reconcile the turn with current main before finishing."
         )
-    body = sys.stdin.read().strip()
-    if not all((body, args.model.strip(), args.subject.strip())):
-        raise SystemExit("Provide a journal entry, model identity and commit subject.")
+    if not all((args.model.strip(), args.subject.strip())):
+        raise SystemExit("Provide the model identity and commit subject.")
+    body = journal_tools.require_text(sys.stdin.read())
+    kind = getattr(args, "type", notebook.USER_REQUEST)
+    # Checkpoint records leave waiting entries for the user's next request.
+    drafts = journal_tools.ready() if kind == notebook.USER_REQUEST else []
     advance(args)
+    path = state_path(args.head)
+    if path.exists():
+        raise SystemExit(f"A finish is pending. Use turn.py resume --head {args.head}.")
     prettier = buddy_tools.prepare() / "prettier"
     now = notebook_time()
-    journal = Path("journal") / now.strftime("%Y/%m/%d.md")
-    journal.parent.mkdir(parents=True, exist_ok=True)
-    new_day = not journal.exists() or journal.stat().st_size == 0
+    page = Path("journal") / now.strftime("%Y/%m/%d.md")
+    page.parent.mkdir(parents=True, exist_ok=True)
+    new_day = not page.exists() or page.stat().st_size == 0
     prefix = f"# {now:%B} {now.day}, {now:%Y}\n" if new_day else ""
-    entry = prefix + f"\n## {now.isoformat(timespec='seconds')}\n\n{body}\n"
-    before = journal.read_bytes() if journal.exists() else b""
+    rows, planned = {}, {}
+    if kind == notebook.USER_REQUEST:
+        with timed("Item planning"):
+            rows, planned = plan_items(page, drafts)
+    entries = compose_entries(kind, body, drafts, rows)
+    entry = prefix + journal_tools.compose(now, entries)
+    before = page.read_bytes() if page.exists() else b""
     with timed("Journal formatting"):
         formatted = subprocess.run(
-            [prettier, "--stdin-filepath", str(journal)],
+            [prettier, "--stdin-filepath", str(page)],
             input=before + entry.encode(),
             capture_output=True,
             check=True,
         ).stdout
     state = {
         "head": args.head,
-        "journal": str(journal),
+        "journal": str(page),
         "entry": entry,
         "before": digest(before),
         "formatted": digest(formatted),
-        "message": f"{args.subject} ({args.model})",
+        "message": commit_message(args.subject, args.model),
+        "drafts": [str(draft) for draft, _ in drafts],
+        "items": planned,
     }
-    path = state_path(args.head)
     path.parent.mkdir(exist_ok=True)
-    if path.exists():
-        raise SystemExit(f"A finish is pending. Use turn.py resume --head {args.head}.")
     with path.open("x") as stream:
         json.dump(state, stream)
+    if rows:
+        print("Closed in the journal:", ", ".join(rows))
     return resume(args)
 
 
@@ -241,7 +362,8 @@ def state_path(base):
 def resume(args):
     """Continue a saved finish without duplicating the journal entry or commit.
 
-    Accept the original journal or the expected raw or formatted append. If HEAD
+    Accept the original journal or the expected raw or formatted append, then save the
+    planned item changes if that has not happened yet. If HEAD
     advanced, verify the parent, message and committed journal before retrying the
     push. Keep the retry record until the push succeeds.
     """
@@ -261,7 +383,7 @@ def resume(args):
         ):
             raise SystemExit("Unexpected follow-up commit.")
         return publish(state, path)
-    journal = Path(state["journal"])
+    page = Path(state["journal"])
     entry = state["entry"].encode()
     if head() != args.head:
         # A commit may have succeeded immediately before interruption.
@@ -271,19 +393,17 @@ def resume(args):
             != state["message"]
         ):
             raise SystemExit("HEAD moved to another change. Reconcile before resuming.")
-        content = git("show", f"HEAD:{journal}")
-        if digest(content) != state.get("formatted") and (
+        content = git("show", f"HEAD:{page}")
+        if digest(content) != state["formatted"] and (
             not content.endswith(entry)
             or digest(content[: -len(entry)]) != state["before"]
         ):
             raise SystemExit("The committed journal does not match this turn.")
     else:
-        content = journal.read_bytes() if journal.exists() else b""
+        content = page.read_bytes() if page.exists() else b""
         if digest(content) == state["before"]:
-            from items import write_note
-
-            write_note(journal, (content + entry).decode())
-        elif digest(content) != state.get("formatted") and (
+            items.write_note(page, (content + entry).decode())
+        elif digest(content) != state["formatted"] and (
             not content.endswith(entry)
             or digest(content[: -len(entry)]) != state["before"]
         ):
@@ -293,6 +413,7 @@ def resume(args):
         print(
             f"Journal prepared. To retry: turn.py resume --head {args.head}", flush=True
         )
+        write_items(state, path)
         commit_turn(state["message"])
     return publish(state, path)
 
@@ -300,6 +421,9 @@ def resume(args):
 def publish(state, path):
     state["commit"] = head()
     parallel.save(path, state)
+    # The commit now holds the entries that were waiting.
+    for draft in state.get("drafts", []):
+        Path(draft).unlink(missing_ok=True)
     parallel.event("turn", "committed", revision=head())
     with timed("Push"):
         return parallel.publish(state, path, commit_turn)
@@ -313,7 +437,10 @@ def followup(args):
     path = state_path(args.head)
     path.parent.mkdir(exist_ok=True)
     with path.open("x") as out:
-        json.dump({"head": args.head, "message": f"{args.subject} ({args.model})"}, out)
+        json.dump(
+            {"head": args.head, "message": commit_message(args.subject, args.model)},
+            out,
+        )
     print(f"To retry: turn.py resume --head {args.head}", flush=True)
     return resume(args)
 
@@ -347,11 +474,6 @@ if __name__ == "__main__":
     commands = parser.add_subparsers(dest="command", required=True)
     opening = commands.add_parser("start")
     opening.add_argument("--model")
-    legacy = commands.add_parser("preserve")
-    legacy.add_argument("--head", required=True)
-    legacy.add_argument("--model", required=True)
-    legacy.add_argument("--chat", required=True)
-    legacy.set_defaults(edits="process")
     identity = opening.add_mutually_exclusive_group(required=True)
     identity.add_argument(
         "--new", action="store_true", help="generate a worktree UUID once"
@@ -370,14 +492,17 @@ if __name__ == "__main__":
         close = commands.add_parser(action)
         for option in ("head", "model", "subject"):
             close.add_argument("--" + option, required=True)
+        if action == "finish":
+            close.add_argument(
+                "--type",
+                choices=(notebook.USER_REQUEST, notebook.CHECKPOINT),
+                default=notebook.USER_REQUEST,
+                help="journal entry type, set to Checkpoint only by the checkpoint script",
+            )
     args = parser.parse_args()
     if git("rev-parse", "--show-prefix").strip():
         raise SystemExit("Run from the repository root.")
-    if args.command in ("start", "preserve"):
-        if args.command == "preserve" and args.head != parallel.git(
-            "rev-parse", "HEAD", cwd=parallel.regular()
-        ):
-            raise SystemExit("Preservation HEAD changed. Repeat start.")
+    if args.command == "start":
         if args.edits == "process" and not args.model:
             raise SystemExit("Processing requires --model.")
         print("Start time", notebook_time().isoformat())
@@ -388,7 +513,7 @@ if __name__ == "__main__":
 
         sys.exit(0 if prepare(args.names, parallel.regular()) else 1)
     elif args.command == "refresh":
-        parallel.end()
+        end()
     else:
         if git("branch", "--show-current").strip():
             raise SystemExit("Finish in the detached chat checkout.")
@@ -399,5 +524,5 @@ if __name__ == "__main__":
                     args.command
                 ](args)
         finally:
-            parallel.end(published)
+            end(published)
             print("Finish time", notebook_time().isoformat())

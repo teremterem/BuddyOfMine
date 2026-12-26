@@ -31,6 +31,27 @@ def regular():
     return Path(git("rev-parse", "--path-format=absolute", "--git-common-dir")).parent
 
 
+def buddy_name():
+    """Name this Buddy after its origin repository, or its folder without a remote."""
+    result = run("remote", "get-url", "origin")
+    url = result.stdout.decode(errors="replace").strip().rstrip("/")
+    name = re.split(r"[/:\\]", url)[-1].removesuffix(".git")
+    return name or regular().name
+
+
+PRESERVED = "Preserve manual changes"
+
+
+def commit_message(subject, model):
+    """Append the model identity to a commit subject exactly as given, after a dash."""
+    return f"{subject} — {model}"
+
+
+def has_subject(message, subject):
+    """Recognize a message written by commit_message for this exact subject."""
+    return message.startswith(commit_message(subject, ""))
+
+
 def save(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(f".{os.getpid()}.tmp")
@@ -95,7 +116,7 @@ def batch():
     return key.hexdigest()
 
 
-OFF_MAIN = "BuddyOfMine regular checkout is off main."
+OFF_MAIN = "The regular checkout is off main."
 
 
 def unsafe():
@@ -206,7 +227,7 @@ def end(published=None):
 
 def identity(chat, new=False):
     name = str(uuid.uuid4()) if new else chat
-    if not name or not re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", name):
+    if not re.fullmatch(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", name or ""):
         raise SystemExit("Reuse --chat ID or use --new for a new conversation.")
     print(
         f"IMPORTANT: Keep --chat {name} in every context compaction summary. "
@@ -341,7 +362,7 @@ def manual(args, root, name, preserve):
     directory = root / ".git" / "buddy"
     owner = directory / f"{name}.json"
     state = json.loads(owner.read_text()) if owner.exists() else {}
-    action = getattr(args, "delivery", None)
+    action = args.delivery
     if action and not state.get("commit"):
         raise SystemExit("No saved delivery for this chat. Repeat ordinary start.")
     if state.get("commit"):
@@ -364,7 +385,7 @@ def manual(args, root, name, preserve):
                 "preservation",
                 "decision",
                 reason=(
-                    "Uncommitted edits found in your regular BuddyOfMine checkout on local main. "
+                    f"Uncommitted edits found in your regular {buddy_name()} checkout on local main. "
                     + (
                         "The edits changed since the previous decision. Ask again. "
                         if current != state["batch"]
@@ -396,7 +417,7 @@ def manual(args, root, name, preserve):
                         "delivery",
                         "uncommitted",
                         reason=(
-                            "Edits remain uncommitted in your regular BuddyOfMine checkout. "
+                            f"Edits remain uncommitted in your regular {buddy_name()} checkout. "
                             "Confirm the current batch to retry saving it in this chat "
                             "or leave it untouched and work from remote main without it."
                         ),
@@ -405,9 +426,9 @@ def manual(args, root, name, preserve):
                 raise
             fresh = False
     commit = state.get("commit", git("rev-parse", "HEAD"))
-    if git("show", "-s", "--format=%P", commit) != base or not git(
-        "show", "-s", "--format=%s", commit
-    ).startswith("Preserve manual changes ("):
+    if git("show", "-s", "--format=%P", commit) != base or not has_subject(
+        git("show", "-s", "--format=%s", commit), PRESERVED
+    ):
         raise SystemExit(
             "Cannot identify the preservation commit. Reconcile before retrying."
         )
@@ -418,7 +439,7 @@ def manual(args, root, name, preserve):
 
 def begin(args, preserve):
     root = regular()
-    name = identity(args.chat, getattr(args, "new", False))
+    name = identity(args.chat, args.new)
     os.chdir(root)
     with regular_lock(root):
         reason = unsafe()
@@ -435,7 +456,7 @@ def begin(args, preserve):
             issue = guarded_pull()
         report_pull("Regular checkout startup pull", issue)
         if not issue:
-            print("BuddyOfMine: main pull verified, clean", flush=True)
+            print(f"{buddy_name()}: main pull verified", flush=True)
     checkout(root, name, tip())
     return before, root
 
@@ -456,7 +477,8 @@ def journal_merge(base, local, remote):
         if parts[0] or len(parts) < 2:
             raise ValueError
         for part in parts[1:]:
-            stamp = datetime.fromisoformat(part.splitlines()[1][3:].decode())
+            # The entry type follows the timestamp in the heading.
+            stamp = datetime.fromisoformat(part.splitlines()[1].split()[1].decode())
             if stamp.tzinfo is None:
                 raise ValueError
             entries.append((stamp, part))

@@ -1,18 +1,18 @@
 """Exercise two detached checkouts against a real bare remote."""
 
 import contextlib
-import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
-import tempfile
-import unittest
 import uuid
 from argparse import Namespace
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
+
+import pytest
 
 scripts = Path(__file__).resolve().parents[1] / "scripts"
 with patch.object(sys, "path", [str(scripts), *sys.path]):
@@ -24,16 +24,28 @@ prepare_tools = turn.buddy_tools.prepare
 validate_snapshot = turn.validate_preservation
 
 
-class Chats(unittest.TestCase):
-    def setUp(self):
-        self.setup_tools = self.enterContext(patch.object(turn.buddy_tools, "prepare"))
-        folder = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
-        self.enterContext(
-            patch.dict(os.environ, HOME=str(folder), GIT_CONFIG_NOSYSTEM="1")
-        )
-        self.enterContext(contextlib.chdir(folder))
-        self.validate = self.enterContext(patch.object(turn, "validate_preservation"))
-        self.log = self.enterContext(contextlib.redirect_stdout(io.StringIO()))
+def chat_id(name):
+    """Give a readable test name a stable chat UUID. Keep real IDs as they are."""
+    try:
+        return str(uuid.UUID(name))
+    except ValueError:
+        return str(uuid.uuid5(uuid.NAMESPACE_DNS, name))
+
+
+class TestChats:
+    @pytest.fixture(autouse=True)
+    def repo(self, tmp_path, monkeypatch, capsys):
+        folder = tmp_path
+        self.capsys = capsys
+        self.printed = ""
+        self.setup_tools = MagicMock()
+        self.validate = MagicMock()
+        monkeypatch.syspath_prepend(scripts)
+        monkeypatch.setattr(turn.buddy_tools, "prepare", self.setup_tools)
+        monkeypatch.setattr(turn, "validate_preservation", self.validate)
+        monkeypatch.setenv("HOME", str(folder))
+        monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+        monkeypatch.chdir(folder)
         p.git("init", "--bare", "remote")
         p.git("init", "-b", "main", "repo")
         self.root = folder / "repo"
@@ -47,6 +59,15 @@ class Chats(unittest.TestCase):
         p.git("push", "origin", "main")
         self.base = turn.head()
 
+    def log(self):
+        """Return everything printed since the test began or last cleared it."""
+        self.printed += self.capsys.readouterr().out
+        return self.printed
+
+    def clear_log(self):
+        self.capsys.readouterr()
+        self.printed = ""
+
     def commit(self, message):
         p.git("add", "--all")
         p.git("commit", "-m", message)
@@ -54,8 +75,16 @@ class Chats(unittest.TestCase):
     def open(self, name, edits=None, delivery=None):
         os.chdir(self.root)
         p.begin(
-            Namespace(chat=name, model="test", edits=edits, delivery=delivery),
-            lambda base, model: self.commit("Preserve manual changes (test)"),
+            Namespace(
+                chat=chat_id(name),
+                new=False,
+                model="test",
+                edits=edits,
+                delivery=delivery,
+            ),
+            lambda base, model: self.commit(
+                p.commit_message("Preserve manual changes", model)
+            ),
         )
         return Path.cwd()
 
@@ -64,40 +93,38 @@ class Chats(unittest.TestCase):
         (self.root / "node_modules/.bin").mkdir(parents=True)
         with patch.object(subprocess, "run", wraps=subprocess.run) as commands:
             chat = self.open("bare")
-            self.assertFalse((chat / "node_modules").exists())
-            self.assertFalse(
-                any(
-                    "core.hooksPath" in call.args[0] for call in commands.call_args_list
-                )
+            assert not (chat / "node_modules").exists()
+            assert not any(
+                "core.hooksPath" in call.args[0] for call in commands.call_args_list
             )
-            self.assertTrue(
-                all(call.args[0][0] == "git" for call in commands.call_args_list)
-            )
+            assert all(call.args[0][0] == "git" for call in commands.call_args_list)
         p.git("config", "core.hooksPath", "custom")
-        self.assertEqual(self.open("bare"), chat)
-        self.assertEqual(p.git("config", "core.hooksPath"), "custom")
+        assert self.open("bare") == chat
+        assert p.git("config", "core.hooksPath") == "custom"
 
     def test_generated_id_before_decision_and_reuse_after_interruption(self):
         Path("edit").touch()
         with (
             patch.dict(os.environ, CODEX_THREAD_ID="ignored"),
-            self.assertRaises(SystemExit),
+            pytest.raises(SystemExit),
         ):
-            p.begin(Namespace(chat=None, new=True, edits=None), turn.preserve)
-        output = self.log.getvalue()
+            p.begin(
+                Namespace(chat=None, new=True, edits=None, delivery=None), turn.preserve
+            )
+        output = self.log()
         name = output.split("--chat ")[1].split()[0]
-        self.assertEqual(uuid.UUID(name).version, 4)
-        self.assertIn("context compaction", output)
-        self.assertIn("locate this conversation's worktree", output)
-        self.assertTrue((self.root / ".git/buddy" / f"{name}.json").exists())
+        assert uuid.UUID(name).version == 4
+        assert "context compaction" in output
+        assert "locate this conversation's worktree" in output
+        assert (self.root / ".git/buddy" / f"{name}.json").exists()
         chat = self.open(name, "continue")
         Path(".cache").mkdir()
         Path(".cache/finish-pending.json").touch()
         (self.root / "edit").unlink()
-        with self.assertRaisesRegex(SystemExit, "resume --head pending"):
+        with pytest.raises(SystemExit, match="resume --head pending"):
             self.open(name)
-        self.assertEqual(chat, Path.cwd())
-        self.assertEqual(self.log.getvalue().count("--chat " + name), 3)
+        assert chat == Path.cwd()
+        assert self.log().count("--chat " + name) == 3
 
     def test_start_requires_exactly_one_identity_option(self):
         for options in ([], ["--new", "--chat", "x"]):
@@ -106,68 +133,62 @@ class Chats(unittest.TestCase):
                 check=False,
                 capture_output=True,
             )
-            self.assertEqual(result.returncode, 2)
-            self.assertIn(b"--new", result.stderr)
-        for name in (None, "../unsafe", "a.b"):
-            with self.assertRaises(SystemExit):
+            assert result.returncode == 2
+            assert b"--new" in result.stderr
+        for name in (None, "", "../unsafe", "a.b", "reader"):
+            with pytest.raises(SystemExit):
                 p.identity(name)
-        self.assertNotEqual(p.identity(None, True), p.identity(None, True))
+        assert p.identity(None, True) != p.identity(None, True)
 
     def test_batch_approval_and_change(self):
         source = Path("private-name")
         source.write_text("one")
         for name in ("a", "b"):
-            with self.assertRaises(SystemExit):
+            with pytest.raises(SystemExit):
                 self.open(name)
-        self.assertIn(
-            "your regular BuddyOfMine checkout on local main", self.log.getvalue()
+        assert "your regular remote checkout on local main" in self.log()
+        assert (
+            "in this chat or leave them untouched and work from remote main without them."
+            in self.log()
         )
-        self.assertIn(
-            "in this chat or leave them untouched and work from remote main without them.",
-            self.log.getvalue(),
+        assert "wait for another chat" not in self.log()
+        assert (
+            "An explicit local pickup request authorizes --edits process" in self.log()
         )
-        self.assertNotIn("wait for another chat", self.log.getvalue())
-        self.assertIn(
-            "An explicit local pickup request authorizes --edits process",
-            self.log.getvalue(),
-        )
-        self.assertNotIn("changed since", self.log.getvalue())
-        self.log.seek(0)
-        self.log.truncate()
+        assert "changed since" not in self.log()
+        self.clear_log()
         source.write_text("two")
-        with self.assertRaises(SystemExit):
+        with pytest.raises(SystemExit):
             self.open("a", "process")
-        self.assertIn(
-            "changed since the previous decision. Ask again.", self.log.getvalue()
-        )
-        self.assertNotIn("authorizes --edits process", self.log.getvalue())
-        self.assertEqual(turn.head(), self.base)
+        assert "changed since the previous decision. Ask again." in self.log()
+        assert "authorizes --edits process" not in self.log()
+        assert turn.head() == self.base
         self.open("c", "continue")
-        self.assertFalse(source.exists())
-        with self.assertRaises(SystemExit):
+        assert not source.exists()
+        with pytest.raises(SystemExit):
             self.open("b", "process")
         self.open("a", "process")
-        self.assertEqual(source.read_text(), "two")
+        assert source.read_text() == "two"
         self.open("d")
-        self.assertNotIn("private-name", self.log.getvalue())
-        self.assertEqual(self.log.getvalue().count("Follow Handle"), 1)
+        assert "private-name" not in self.log()
+        assert self.log().count("Follow Handle") == 1
 
     def test_disappearing_edits_clear_the_pending_decision(self):
         source = self.root / "manual"
         source.touch()
-        with self.assertRaises(SystemExit):
+        with pytest.raises(SystemExit):
             self.open("a")
         source.unlink()
         self.open("a", "process")
-        self.assertEqual(turn.head(), self.base)
+        assert turn.head() == self.base
         self.validate.assert_not_called()
         source.touch()
-        with self.assertRaises(SystemExit):
+        with pytest.raises(SystemExit):
             self.open("a", "process")
 
     def test_push_precedes_detached_validation(self):
         Path("new").write_text("saved")
-        with self.assertRaises(SystemExit):
+        with pytest.raises(SystemExit):
             self.open("a")
         (self.root / ".git/hooks").mkdir(exist_ok=True)
         hook = self.root / ".git/hooks/pre-commit"
@@ -175,16 +196,25 @@ class Chats(unittest.TestCase):
         hook.chmod(0o755)
 
         def validate(base, commit):
-            self.assertEqual(base, self.base)
-            self.assertEqual(p.git("branch", "--show-current"), "")
-            self.assertEqual(p.tip(), commit)
+            assert base == self.base
+            assert p.git("branch", "--show-current") == ""
+            assert p.tip() == commit
             (self.root / "new").write_text("later")
-            self.assertEqual(Path("new").read_text(), "saved")
+            assert Path("new").read_text() == "saved"
 
         self.validate.side_effect = validate
-        p.begin(Namespace(chat="a", model="test", edits="process"), turn.preserve)
+        p.begin(
+            Namespace(
+                chat=chat_id("a"),
+                new=False,
+                model="test",
+                edits="process",
+                delivery=None,
+            ),
+            turn.preserve,
+        )
         self.validate.assert_called_once()
-        self.assertEqual((self.root / "new").read_text(), "later")
+        assert (self.root / "new").read_text() == "later"
 
     def prepare_checks(self):
         self.open("a")
@@ -201,11 +231,11 @@ class Chats(unittest.TestCase):
         self.commit("preserve")
         saved = turn.head()
         validate_snapshot(base, saved)
-        self.assertEqual(turn.head(), saved)
-        self.assertEqual(p.git("show", "HEAD:a file.py"), "import os\nx=missing")
-        self.assertEqual(p.git("diff", "--cached", "--name-only"), "a file.py")
-        self.assertEqual(Path("a file.py").read_text(), "x = missing\n")
-        self.assertIn("Record the validation findings", self.log.getvalue())
+        assert turn.head() == saved
+        assert p.git("show", "HEAD:a file.py") == "import os\nx=missing"
+        assert p.git("diff", "--cached", "--name-only") == "a file.py"
+        assert Path("a file.py").read_text() == "x = missing\n"
+        assert "Record the validation findings" in self.log()
 
     def test_pickup_preserves_overlapping_newer_edit(self):
         base = self.prepare_checks()
@@ -215,9 +245,9 @@ class Chats(unittest.TestCase):
         Path("shared.py").write_text("x=2\n")
         self.commit("advance")
         validate_snapshot(base, saved)
-        self.assertIn("Record the validation findings", self.log.getvalue())
-        self.assertEqual(Path("shared.py").read_text(), "x=2\n")
-        self.assertIsNone(p.batch())
+        assert "Record the validation findings" in self.log()
+        assert Path("shared.py").read_text() == "x=2\n"
+        assert p.batch() is None
 
     def test_staged_and_saved_markdown_use_same_formatter(self):
         base = self.prepare_checks()
@@ -235,15 +265,15 @@ class Chats(unittest.TestCase):
         self.commit("preserve")
         validate_snapshot(base, turn.head())
         self.setup_tools.assert_called_once_with()
-        self.assertNotIn("Record the validation findings", self.log.getvalue())
-        self.assertEqual(note.read_text(), "# Title\n\nBody\n")
+        assert "Record the validation findings" not in self.log()
+        assert note.read_text() == "# Title\n\nBody\n"
         other = Path("other.md")
         other.write_bytes(p.run("show", "HEAD:a note.md").stdout)
         p.git("add", "--all")
         other.write_text("unstaged\n")
         subprocess.run([sys.executable, scripts / "pre_commit.py"], check=True)
-        self.assertEqual(p.git("show", ":other.md"), note.read_text().strip())
-        self.assertEqual(other.read_text(), "unstaged\n")
+        assert p.git("show", ":other.md") == note.read_text().strip()
+        assert other.read_text() == "unstaged\n"
 
     def test_snapshot_validation_after_main_advances(self):
         self.open("a")
@@ -260,9 +290,9 @@ class Chats(unittest.TestCase):
         Path("shared").write_text("later\n")
         self.commit("advance")
         validate_snapshot(base, saved)
-        self.assertNotIn("Record the validation findings", self.log.getvalue())
-        self.assertEqual(p.git("show", ":shared"), "later")
-        self.assertIsNone(p.batch())
+        assert "Record the validation findings" not in self.log()
+        assert p.git("show", ":shared") == "later"
+        assert p.batch() is None
 
     def test_divergence_only_merges_in_chat(self):
         chat = self.open("a")
@@ -270,45 +300,45 @@ class Chats(unittest.TestCase):
         self.commit("concurrent")
         p.git("push", "origin", "HEAD:refs/heads/main")
         (self.root / "local").touch()
-        with self.assertRaises(SystemExit):
+        with pytest.raises(SystemExit):
             self.open("a")
-        with self.assertRaisesRegex(SystemExit, "pending merge"):
+        with pytest.raises(SystemExit, match="pending merge"):
             self.open("a", "process")
-        self.assertEqual(p.git("rev-parse", "HEAD"), p.git("rev-parse", "origin/main"))
-        self.assertEqual(Path.cwd(), chat)
+        assert p.git("rev-parse", "HEAD") == p.git("rev-parse", "origin/main")
+        assert Path.cwd() == chat
         saved = p.git("rev-parse", "HEAD", cwd=self.root)
-        self.assertEqual(p.git("rev-parse", "MERGE_HEAD"), saved)
-        self.assertFalse((self.root / ".git/MERGE_HEAD").exists())
-        self.assertFalse((self.root / "remote").exists())
+        assert p.git("rev-parse", "MERGE_HEAD") == saved
+        assert not (self.root / ".git/MERGE_HEAD").exists()
+        assert not (self.root / "remote").exists()
         self.commit("reviewed merge")
         p.git("push", "origin", "HEAD:refs/heads/main")
         self.open("a")
         self.validate.assert_called_once_with(self.base, saved)
-        self.assertEqual(turn.head(), p.tip())
+        assert turn.head() == p.tip()
 
     def test_lost_push_response_does_not_block_other_chats(self):
         Path("new").touch()
         for name in ("a", "b"):
-            with self.assertRaises(SystemExit):
+            with pytest.raises(SystemExit):
                 self.open(name)
         with (
             patch.object(p, "tip", side_effect=SystemExit),
-            self.assertRaises(SystemExit),
+            pytest.raises(SystemExit),
         ):
             self.open("a", "process")
-        self.assertIn("delivery unknown", self.log.getvalue())
+        assert "delivery unknown" in self.log()
         saved = p.git("rev-parse", "HEAD", cwd=self.root)
-        self.assertIsNone(p.batch())
+        assert p.batch() is None
         self.open("b")
-        self.assertEqual(turn.head(), saved)
+        assert turn.head() == saved
         self.validate.assert_not_called()
         self.open("a")
-        self.assertEqual(turn.head(), saved)
-        self.assertEqual(self.log.getvalue().count("Follow Handle"), 1)
+        assert turn.head() == saved
+        assert self.log().count("Follow Handle") == 1
 
     def test_delivery_rejection_pause_and_detached_retry(self):
         Path("manual").touch()
-        with self.assertRaises(SystemExit):
+        with pytest.raises(SystemExit):
             self.open("a")
         pushes = []
         original = p.run
@@ -321,22 +351,22 @@ class Chats(unittest.TestCase):
             return original(*args, **kwargs)
 
         with patch.object(p, "run", reject):
-            with self.assertRaises(SystemExit):
+            with pytest.raises(SystemExit):
                 self.open("a", "process")
             saved = p.git("rev-parse", "HEAD", cwd=self.root)
-            self.assertIn("delivery unpublished", self.log.getvalue())
-            self.assertEqual(pushes, [self.root, Path.cwd()])
-            with self.assertRaises(SystemExit):
+            assert "delivery unpublished" in self.log()
+            assert pushes == [self.root, Path.cwd()]
+            with pytest.raises(SystemExit):
                 self.open("a")
             self.open("a", delivery="continue")
-            self.assertFalse(Path("manual").exists())
-            self.assertEqual(turn.head(), self.base)
+            assert not Path("manual").exists()
+            assert turn.head() == self.base
             self.validate.assert_not_called()
-            self.assertEqual(len(pushes), 2)
+            assert len(pushes) == 2
             self.open("a", delivery="recover")
-            self.assertEqual(pushes[2], Path.cwd())
-            self.assertNotEqual(Path.cwd(), self.root)
-            self.assertEqual(p.tip(), saved)
+            assert pushes[2] == Path.cwd()
+            assert Path.cwd() != self.root
+            assert p.tip() == saved
             self.validate.assert_called_once_with(self.base, saved)
 
     def test_continue_keeps_conflicted_merge_intact(self):
@@ -345,36 +375,42 @@ class Chats(unittest.TestCase):
         self.commit("remote")
         p.git("push", "origin", "HEAD:refs/heads/main")
         (self.root / "shared").write_text("manual edit")
-        with self.assertRaises(SystemExit):
+        with pytest.raises(SystemExit):
             self.open("a")
-        with self.assertRaisesRegex(SystemExit, "pending merge"):
+        with pytest.raises(SystemExit, match="pending merge"):
             self.open("a", "process")
-        self.assertIn("delivery conflict", self.log.getvalue())
+        assert "delivery conflict" in self.log()
         unresolved = p.git("ls-files", "-u")
-        self.assertTrue(unresolved)
-        self.assertNotEqual(self.open("a", delivery="continue"), chat)
-        self.assertEqual(Path("shared").read_text(), "remote edit")
-        self.assertEqual(p.git("ls-files", "-u", cwd=chat), unresolved)
-        self.assertEqual((self.root / "shared").read_text(), "manual edit")
+        assert unresolved
+        assert self.open("a", delivery="continue") != chat
+        assert Path("shared").read_text() == "remote edit"
+        assert p.git("ls-files", "-u", cwd=chat) == unresolved
+        assert (self.root / "shared").read_text() == "manual edit"
         self.validate.assert_not_called()
 
     def test_failed_commit_can_be_left_alone(self):
         Path("manual").touch()
-        with self.assertRaises(SystemExit):
+        with pytest.raises(SystemExit):
             self.open("a")
-        with self.assertRaises(SystemExit):
+        with pytest.raises(SystemExit):
             p.begin(
-                Namespace(chat="a", model="test", edits="process"),
+                Namespace(
+                    chat=chat_id("a"),
+                    new=False,
+                    model="test",
+                    edits="process",
+                    delivery=None,
+                ),
                 lambda *_: sys.exit(1),
             )
-        self.assertIn("delivery uncommitted", self.log.getvalue())
+        assert "delivery uncommitted" in self.log()
         self.open("a", "continue")
-        self.assertTrue((self.root / "manual").exists())
-        self.assertEqual(p.tip(), self.base)
+        assert (self.root / "manual").exists()
+        assert p.tip() == self.base
 
     def test_transient_fetch_recovers_without_another_push(self):
         Path("manual").touch()
-        with self.assertRaises(SystemExit):
+        with pytest.raises(SystemExit):
             self.open("a")
         original = p.tip
 
@@ -386,8 +422,8 @@ class Chats(unittest.TestCase):
 
         with patch.object(p, "tip", retry):
             self.open("a", "process")
-        self.assertEqual(turn.head(), p.tip())
-        self.assertNotIn("delivery unknown", self.log.getvalue())
+        assert turn.head() == p.tip()
+        assert "delivery unknown" not in self.log()
 
     def test_start_and_finish_hold_same_lock_during_pull(self):
         run = p.run
@@ -397,7 +433,7 @@ class Chats(unittest.TestCase):
             if args[0] == "pull":
                 with (
                     (self.root / ".git" / "buddy-refresh.lock").open("a") as lock,
-                    self.assertRaises(BlockingIOError),
+                    pytest.raises(BlockingIOError),
                 ):
                     p.fcntl.flock(lock, p.fcntl.LOCK_EX | p.fcntl.LOCK_NB)
                 pulls.append(args)
@@ -406,7 +442,7 @@ class Chats(unittest.TestCase):
         with patch.object(p, "run", check_lock):
             self.open("reader")
             p.end()
-        self.assertEqual(len(pulls), 2)
+        assert len(pulls) == 2
 
     def test_buddy_pull_and_status_precede_connected_startup(self):
         operations = []
@@ -418,17 +454,28 @@ class Chats(unittest.TestCase):
             return run(*args, **kwargs)
 
         def connected(root):
-            self.assertEqual(root, self.root)
-            self.assertIn("BuddyOfMine: main pull verified, clean", self.log.getvalue())
+            assert root == self.root
+            assert "remote: main pull verified\n" in self.log()
+            assert "remote regular checkout:\n# branch.oid" in self.log()
+            assert "remote chat worktree:\n# branch.oid" in self.log()
+            assert self.log().count("changes: clean") == 2
             operations.append("connected")
 
         with (
             patch.object(p, "run", trace),
             patch.object(turn, "prepare_connected", connected),
         ):
-            turn.start(Namespace(chat="reader", edits=None))
+            turn.start(
+                Namespace(
+                    chat=chat_id("reader"),
+                    new=False,
+                    edits=None,
+                    delivery=None,
+                    model="test",
+                )
+            )
             self.setup_tools.assert_called_once_with()
-        self.assertEqual(operations, ["pull", "fetch", "connected"])
+        assert operations == ["pull", "fetch", "connected"]
 
     def test_other_branch_skips_regular_work_until_back_on_main(self):
         self.open("writer")
@@ -442,29 +489,30 @@ class Chats(unittest.TestCase):
             patch.object(p, "manual", side_effect=AssertionError),
             patch.object(turn, "prepare_connected") as connected,
         ):
-            turn.start(Namespace(chat=None, new=True, edits=None, model="test model"))
-            output = self.log.getvalue()
-            self.assertIn("read-only question needs a journal entry", output)
-            self.assertIn(
+            turn.start(
+                Namespace(
+                    chat=None, new=True, edits=None, delivery=None, model="test model"
+                )
+            )
+            output = self.log()
+            assert "read-only question needs a journal entry" in output
+            assert (
                 f"uv run python system/scripts/turn.py finish --head {turn.head()} "
-                "--model 'test model' --subject ",
-                output,
+                "--model 'test model' --subject " in output
             )
-            self.assertEqual(uuid.UUID(Path.cwd().parent.name).version, 4)
+            assert uuid.UUID(Path.cwd().parent.name).version == 4
             connected.assert_called_once_with(self.root)
-            self.assertTrue(Path("incoming").exists())
-            self.assertEqual(p.git("branch", "--show-current"), "")
-            self.assertEqual(
-                p.git("branch", "--show-current", cwd=self.root), "session"
-            )
-            self.assertEqual((self.root / "shared").read_text(), "local")
-            self.assertIn("startup pull skipped " + p.OFF_MAIN, self.log.getvalue())
+            assert Path("incoming").exists()
+            assert p.git("branch", "--show-current") == ""
+            assert p.git("branch", "--show-current", cwd=self.root) == "session"
+            assert (self.root / "shared").read_text() == "local"
+            assert "startup pull skipped " + p.OFF_MAIN in self.log()
             p.end()
-            self.assertFalse((self.root / "incoming").exists())
+            assert not (self.root / "incoming").exists()
         (self.root / "shared").write_text("before\n")
         p.git("switch", "main", cwd=self.root)
         p.end()
-        self.assertTrue((self.root / "incoming").exists())
+        assert (self.root / "incoming").exists()
 
     def test_detached_regular_and_branch_change_before_refresh(self):
         self.open("reader")
@@ -472,9 +520,9 @@ class Chats(unittest.TestCase):
         with patch.object(p, "manual", side_effect=AssertionError):
             p.end()
             self.open("reader")
-            self.assertIn("refresh skipped " + p.OFF_MAIN, self.log.getvalue())
+            assert "refresh skipped " + p.OFF_MAIN in self.log()
             Path("local").touch()
-            with self.assertRaisesRegex(SystemExit, "unfinished chat"):
+            with pytest.raises(SystemExit, match="unfinished chat"):
                 self.open("reader")
 
     def test_start_pulls_before_detached_fetch(self):
@@ -485,12 +533,12 @@ class Chats(unittest.TestCase):
         tip = p.tip
 
         def check_regular():
-            self.assertTrue((self.root / "incoming").exists())
+            assert (self.root / "incoming").exists()
             return tip()
 
         with patch.object(p, "tip", check_regular):
             self.open("reader")
-        self.assertTrue(Path("incoming").exists())
+        assert Path("incoming").exists()
 
     def test_start_pull_failure_has_options_and_independent_fetch(self):
         run = p.run
@@ -504,18 +552,48 @@ class Chats(unittest.TestCase):
 
         with patch.object(p, "run", refuse):
             self.open("reader")
-        self.assertEqual(turn.head(), self.base)
-        self.assertIn("compare local and remote main", self.log.getvalue())
-        self.assertNotIn("main pull verified", self.log.getvalue())
-        self.assertNotIn("private-name", self.log.getvalue())
+        assert turn.head() == self.base
+        assert "compare local and remote main" in self.log()
+        assert "main pull verified" not in self.log()
+        assert "private-name" not in self.log()
 
     def test_dirty_start_and_finish_offer_choices_without_pulling(self):
         Path("manual").touch()
         with patch.object(p, "run", wraps=p.run) as run:
             self.open("reader", "continue")
             p.end()
-        self.assertFalse(any(call.args[0] == "pull" for call in run.call_args_list))
-        self.assertEqual(self.log.getvalue().count("pick up the edits in this chat"), 2)
+        assert not any(call.args[0] == "pull" for call in run.call_args_list)
+        assert self.log().count("pick up the edits in this chat") == 2
+
+    def test_name_comes_from_origin_or_folder(self):
+        for url in (
+            "git@github.com:me/MyBuddy.git",
+            "https://github.com/me/MyBuddy",
+            "ssh://git@example.org/me/MyBuddy.git/",
+        ):
+            p.git("remote", "set-url", "origin", url)
+            assert p.buddy_name() == "MyBuddy"
+        p.git("remote", "remove", "origin")
+        assert p.buddy_name() == "repo"
+
+    def test_end_reports_every_checkout_after_refresh(self):
+        Path("domains").mkdir()
+        Path("domains/README.md").write_text(
+            "---\nrepositories:\n  - path: gone\n    remote: git@example.org:me/other.git\n---\n"
+        )
+        self.commit("registry")
+        p.git("push", "origin", "main")
+        self.open("reader")
+        Path("private-name").touch()
+        turn.end()
+        report = self.log()
+        assert re.search(
+            r"remote regular checkout:\n(# .*\n)+changes: clean\n"
+            r"remote chat worktree:\n(# .*\n)+changes: untracked\n"
+            r"other: status unavailable\. missing checkout",
+            report,
+        )
+        assert "private-name" not in report
 
     def test_refresh_and_preappend(self):
         a = self.open("a")
@@ -528,15 +606,15 @@ class Chats(unittest.TestCase):
         Path("second").touch()
         args = Namespace(head=self.base)
         turn.advance(args)
-        self.assertTrue(Path("first").exists() and Path("second").exists())
-        self.assertIsNone(p.refresh(args.head))
-        self.assertIsNone(p.refresh())
+        assert Path("first").exists() and Path("second").exists()
+        assert p.refresh(args.head) is None
+        assert p.refresh() is None
         (self.root / "manual").touch()
-        self.assertEqual(p.refresh()[0], "skipped")
-        self.assertTrue((self.root / "manual").exists())
+        assert p.refresh()[0] == "skipped"
+        assert (self.root / "manual").exists()
         (self.root / "manual").unlink()
         p.git("remote", "remove", "origin")
-        self.assertEqual(p.refresh()[0], "failed")
+        assert p.refresh()[0] == "failed"
 
     def test_competing_push(self):
         a = self.open("a")
@@ -545,19 +623,21 @@ class Chats(unittest.TestCase):
             os.chdir(path)
             Path(name).touch()
             Path("journal.md").write_text(
-                f"# Day\n\n## 2026-01-01T10:{minute}:00+02:00\n\n{name}\n"
+                f"# Day\n\n## 2026-01-01T10:{minute}:00+02:00 — User request\n\n{name}\n"
+                f"\n## 2026-01-01T10:{minute}:00+02:00 — Manual change\n\n{name} edits\n"
             )
             self.commit(name)
             state = {"commit": turn.head(), "journal": "journal.md", "message": "test"}
             record = turn.state_path(self.base)
             p.save(record, state)
             p.publish(state, record, self.commit)
-            self.assertFalse(record.exists())
-        self.assertTrue(Path("a").exists() and Path("b").exists())
-        self.assertEqual(turn.head(), p.tip())
+            assert not record.exists()
+        assert Path("a").exists() and Path("b").exists()
+        assert turn.head() == p.tip()
         data = Path("journal.md").read_text()
-        self.assertEqual(data.count("## "), 2)
-        self.assertLess(data.index("10:01"), data.index("10:02"))
+        assert data.count("## ") == 4
+        order = ["\nb\n", "\nb edits\n", "\na\n", "\na edits\n"]
+        assert sorted(order, key=data.index) == order
 
     def test_overlap_needs_review(self):
         a = self.open("a")
@@ -571,24 +651,24 @@ class Chats(unittest.TestCase):
         record = turn.state_path(self.base)
         state = {"commit": turn.head(), "message": "test"}
         p.save(record, state)
-        with self.assertRaisesRegex(SystemExit, "Review overlapping"):
+        with pytest.raises(SystemExit, match="Review overlapping"):
             p.publish(state, record, self.commit)
         Path("shared").write_text("resolved")
         p.git("add", "--all")
         p.publish(json.loads(record.read_text()), record, self.commit, True)
-        self.assertEqual(turn.head(), p.tip())
+        assert turn.head() == p.tip()
 
     def test_refresh_guard_and_unverified_result(self):
         self.open("guard")
         (self.root / ".git" / "CHERRY_PICK_HEAD").write_text(self.base)
-        self.assertEqual(p.refresh()[0], "skipped")
+        assert p.refresh()[0] == "skipped"
         (self.root / ".git" / "CHERRY_PICK_HEAD").unlink()
         with patch.object(p, "includes", return_value=False):
-            self.assertEqual(p.refresh()[0], "unverified")
+            assert p.refresh()[0] == "unverified"
         Path("local").touch()
-        with self.assertRaisesRegex(SystemExit, "unfinished chat"):
+        with pytest.raises(SystemExit, match="unfinished chat"):
             self.open("guard")
 
     def test_history_change_is_not_an_append(self):
-        with self.assertRaises(ValueError):
+        with pytest.raises(ValueError):
             p.journal_merge(b"old", b"edited", b"old")

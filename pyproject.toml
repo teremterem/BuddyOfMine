@@ -4,12 +4,20 @@ version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "pyyaml>=6.0.5",
+]
 
 [dependency-groups]
 dev = [
+    "pytest>=9.2.0",
     "ruff>=0.17.7",
 ]
+
+[tool.pytest]
+minversion = "9.0"
+pythonpath = ["."]
+testpaths = ["system/tests"]
 
 [tool.ruff]
 include = ["*.py"]

@@ -7,8 +7,6 @@ one review covering all requested diffs and verify both Markdown copies.
 import argparse
 import os
 import re
-import sqlite3
-from contextlib import closing
 from pathlib import Path
 
 import items
@@ -18,16 +16,14 @@ from checkpoint import output, standing
 def record(args, pr, shas):
     """Insert or extend a review in the selected note and synchronize its index entry.
 
-    Reuse an unambiguous review matching any requested diff. For a new item, require
+    Reuse an unambiguous open review matching any requested diff. For a new item, require
     one completed anchor or one exact heading. Check the resulting description and
     URLs before saving changes.
     """
     notes = items.read_notes()
     if args.note not in notes or not args.note.is_relative_to(items.DOMAINS):
         raise SystemExit("Choose an existing maintained domain note.")
-    original = {
-        path: "".join(lines) if path.exists() else None for path, lines in notes.items()
-    }
+    original = items.original_text(notes)
     url = pr["url"]
     overview = f"[PR #{pr['number']}]({url})"
     diffs = [f"{url}/commits/{sha}" for sha in shas]
@@ -36,6 +32,7 @@ def record(args, pr, shas):
         r
         for r in items.entries(notes)
         if not r.path.is_relative_to(items.PRIORITIES)
+        and not r.checked
         and any(link in notes[r.path][r.number] for link in diffs)
         and "review" in notes[r.path][r.number].lower()
     ]
@@ -47,22 +44,12 @@ def record(args, pr, shas):
         row = matches[0]
         index = items.validate(notes)[row.key]
         for target in (row, index):
-            line, overview_count = re.subn(
-                rf"\[[^\]\n]*\]\({re.escape(url)}\)",
-                overview,
-                notes[target.path][target.number],
-            )
-            additions = []
-            if args.description not in line:
-                additions.append(args.description)
-            for diff_url, commit_link in zip(diffs, commit_links):
-                line, commit_count = re.subn(
-                    rf"\[[^\]\n]*\]\({re.escape(diff_url)}\)", commit_link, line
-                )
-                if not commit_count:
-                    additions.append(commit_link)
-            if not overview_count:
-                additions.append(overview)
+            line = notes[target.path][target.number]
+            additions = [
+                text
+                for text in (args.description, *commit_links, overview)
+                if text not in line
+            ]
             if additions:
                 prefix, _, suffix = line.rpartition(target.link)
                 line = prefix + " ".join([*additions, target.link]) + suffix
@@ -93,6 +80,7 @@ def record(args, pr, shas):
         r
         for r in items.entries(notes)
         if r.path == args.note
+        and not r.checked
         and diff in notes[r.path][r.number]
         and args.description in notes[r.path][r.number]
     ]
@@ -150,7 +138,5 @@ if __name__ == "__main__":
     ).splitlines()
     if not set(shas).issubset(commits):
         parser.error("Commit could not be verified in the standing PR.")
-    Path(".cache").mkdir(exist_ok=True)
-    with closing(sqlite3.connect(".cache/items.sqlite", timeout=60)) as lock:
-        lock.execute("BEGIN EXCLUSIVE")
+    with items.locked():
         record(args, pr, shas)

@@ -5,8 +5,8 @@ Use this guide for a fresh install or when a Buddy command fails. For a repair, 
 ## Choose your notebook settings
 
 - **Clock.** Buddy uses the computer’s local time zone by default. To keep journal dates, priority lists and checkpoint tags consistent across machines, set the same IANA zone in every environment that runs Buddy, for example `export BUDDY_TIMEZONE=Europe/Paris`. Keep it stable while a checkpoint is open.
-- **GitHub links.** Set `origin` to your notebook’s GitHub HTTPS or SSH URL. Buddy uses it for preservation links and to verify that completed reviews belong to this notebook.
-- **Other checkouts.** Keep the [registry](../../domains/repositories.toml) in place. Leave it empty or commented out to use Buddy alone. Each enabled checkout receives a pull and status check at startup. See [connected repositories](../scripts/README.md) for local path overrides.
+- **GitHub links.** Set `origin` to your notebook’s GitHub HTTPS or SSH URL. Buddy uses it for links in the journal and in review items.
+- **Other checkouts.** Keep the registry under `repositories` in the YAML header of [domains/README.md](../../domains/README.md). Keep that key and comment out every entry under it to use Buddy alone. Each enabled checkout receives a pull and status check at startup. See [connected repositories](../scripts/README.md) for local path overrides.
 
 ## Git and Python
 

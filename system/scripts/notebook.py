@@ -1,10 +1,57 @@
-"""Notebook clock and GitHub links shared by the command-line helpers."""
+"""Notebook clock, journal format and GitHub links shared by the helpers."""
 
 import os
 import re
 import subprocess
-from datetime import datetime
+from datetime import date, datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+USER_REQUEST = "User request"
+MANUAL_CHANGE = "Manual change"
+DELETED = "Deleted content"
+CHECKPOINT = "Checkpoint"
+TYPES = (USER_REQUEST, MANUAL_CHANGE, DELETED, CHECKPOINT)
+HEADING = re.compile(rf"^## (\d{{4}}-\d\d-\d\dT\S+) — ({'|'.join(TYPES)})\s*$")
+
+
+def unfenced_lines(lines):
+    """Yield original zero-based positions and text outside Markdown fences.
+
+    Skip both delimiters and their contents so sample tasks and headings are not
+    mistaken for real ones.
+    """
+    fence = ""
+    for number, line in enumerate(lines):
+        match = re.match(r"^\s*(`{3,}|~{3,})(.*)$", line)
+        if fence:
+            if match and match[1].startswith(fence) and not match[2].strip():
+                fence = ""
+        elif match:
+            fence = match[1]
+        else:
+            yield number, line
+
+
+def pages():
+    """Yield each journal day and its path in date order."""
+    for path in sorted(Path("journal").glob("[0-9]*/[0-9]*/[0-9]*.md")):
+        try:
+            yield date(*map(int, (*path.parts[1:3], path.stem))), path
+        except ValueError:
+            continue
+
+
+def parse(text):
+    """Yield typed entries as line number, timestamp, type and full text.
+
+    Skip entries without a known type. Line numbers start at one.
+    """
+    lines = text.splitlines()
+    starts = [i for i, line in unfenced_lines(lines) if re.match(r"## ", line)]
+    for start, end in zip(starts, [*starts[1:], len(lines)]):
+        if match := HEADING.match(lines[start]):
+            yield start + 1, match[1], match[2], "\n".join(lines[start:end]).strip()
 
 
 def notebook_time(instant=None):

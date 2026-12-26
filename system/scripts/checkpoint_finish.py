@@ -11,8 +11,10 @@ from contextlib import contextmanager
 from pathlib import Path
 from time import monotonic
 
+import notebook
 import turn
 from checkpoint import ancestor, output, tag_name
+from parallel import has_subject
 
 
 @contextmanager
@@ -80,29 +82,35 @@ def publish(tag, merged, local, remote):
 
 
 def recorded(marker):
-    """Check for a literal marker in the journal committed at HEAD.
+    """Check for a literal marker in the checkpoint entries committed at HEAD.
 
-    A failed Git search must stop recovery because an unknown result could lead to a
-    duplicate journal entry.
+    Any other entry could quote the marker, so only Checkpoint entries count. A failed
+    Git search must stop recovery because an unknown result could lead to a duplicate
+    journal entry.
     """
     result = subprocess.run(
         [
             "git",
             "grep",
-            "-q",
+            "-l",
+            "-z",
             "-F",
             marker,
             "HEAD",
             "--",
             "journal/",
-            ":(exclude)journal/manual-changes/**",
         ],
         capture_output=True,
         check=False,
     )
     if result.returncode not in (0, 1):
         raise SystemExit("Cannot verify checkpoint journal.")
-    return result.returncode == 0
+    return any(
+        kind == notebook.CHECKPOINT and marker in text
+        for name in result.stdout.split(b"\0")
+        if name
+        for _, _, kind, text in notebook.parse(turn.git("show", name).decode())
+    )
 
 
 def record(subject, body, model):
@@ -121,6 +129,8 @@ def record(subject, body, model):
             model,
             "--subject",
             subject,
+            "--type",
+            notebook.CHECKPOINT,
         ],
         input=body,
         text=True,
@@ -136,12 +146,16 @@ def recover(number):
     """
     for path in Path(".cache").glob("finish-*.json"):
         state = json.loads(path.read_text())
-        if state["message"].startswith(
-            (f"Record checkpoint #{number} (", f"Record successor of #{number} (")
+        if any(
+            has_subject(state["message"], subject)
+            for subject in (
+                f"Record checkpoint #{number}",
+                f"Record successor of #{number}",
+            )
         ):
             # A pending finish may own a journal edit, never unrelated work.
             if turn.dirty():
-                journal = state["journal"]
+                page = state["journal"]
                 if turn.git(
                     "status",
                     "--porcelain=v1",
@@ -149,7 +163,7 @@ def recover(number):
                     "--untracked-files=all",
                     "--",
                     ".",
-                    f":(exclude){journal}",
+                    f":(exclude){page}",
                 ):
                     raise SystemExit("Unrelated changes during checkpoint recovery.")
             subprocess.run(
@@ -335,9 +349,7 @@ def complete(number, model, inspect):
             main = merged
         if turn.head() != main or turn.dirty():
             raise SystemExit("Local work diverged. Reconcile before retrying.")
-        if not recorded(marker) and not recorded(
-            f"[Merged checkpoint #{number}]({url})"
-        ):
+        if not recorded(marker):
             status = synchronize(repo, url, tag, main, merged)
             record(
                 f"Record checkpoint #{number}",
@@ -347,9 +359,7 @@ def complete(number, model, inspect):
         main = turn.head()
     with phase("Replacement draft and link"):
         guard(main, merged)
-        already = recorded(successor) or recorded(
-            f"Successor to [checkpoint #{number}]({url})"
-        )
+        already = recorded(successor)
         draft = replacement(repo, number, main, merged, already)
         link = draft["html_url"]
         turn.parallel.report_status("draft", "verified", url=link, revision=main)
