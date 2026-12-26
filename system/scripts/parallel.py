@@ -39,6 +39,9 @@ def buddy_name():
     return name or regular().name
 
 
+PRESERVED = "Preserve manual changes"
+
+
 def commit_message(subject, model):
     """Append the model identity to a commit subject exactly as given, after a dash."""
     return f"{subject} — {model}"
@@ -424,7 +427,7 @@ def manual(args, root, name, preserve):
             fresh = False
     commit = state.get("commit", git("rev-parse", "HEAD"))
     if git("show", "-s", "--format=%P", commit) != base or not has_subject(
-        git("show", "-s", "--format=%s", commit), "Preserve manual changes"
+        git("show", "-s", "--format=%s", commit), PRESERVED
     ):
         raise SystemExit(
             "Cannot identify the preservation commit. Reconcile before retrying."
@@ -474,7 +477,8 @@ def journal_merge(base, local, remote):
         if parts[0] or len(parts) < 2:
             raise ValueError
         for part in parts[1:]:
-            stamp = datetime.fromisoformat(part.splitlines()[1][3:].decode())
+            # The entry type follows the timestamp in the heading.
+            stamp = datetime.fromisoformat(part.splitlines()[1].split()[1].decode())
             if stamp.tzinfo is None:
                 raise ValueError
             entries.append((stamp, part))

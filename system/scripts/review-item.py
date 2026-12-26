@@ -7,8 +7,6 @@ one review covering all requested diffs and verify both Markdown copies.
 import argparse
 import os
 import re
-import sqlite3
-from contextlib import closing
 from pathlib import Path
 
 import items
@@ -18,16 +16,14 @@ from checkpoint import output, standing
 def record(args, pr, shas):
     """Insert or extend a review in the selected note and synchronize its index entry.
 
-    Reuse an unambiguous review matching any requested diff. For a new item, require
+    Reuse an unambiguous open review matching any requested diff. For a new item, require
     one completed anchor or one exact heading. Check the resulting description and
     URLs before saving changes.
     """
     notes = items.read_notes()
     if args.note not in notes or not args.note.is_relative_to(items.DOMAINS):
         raise SystemExit("Choose an existing maintained domain note.")
-    original = {
-        path: "".join(lines) if path.exists() else None for path, lines in notes.items()
-    }
+    original = items.original_text(notes)
     url = pr["url"]
     overview = f"[PR #{pr['number']}]({url})"
     diffs = [f"{url}/commits/{sha}" for sha in shas]
@@ -36,6 +32,7 @@ def record(args, pr, shas):
         r
         for r in items.entries(notes)
         if not r.path.is_relative_to(items.PRIORITIES)
+        and not r.checked
         and any(link in notes[r.path][r.number] for link in diffs)
         and "review" in notes[r.path][r.number].lower()
     ]
@@ -83,6 +80,7 @@ def record(args, pr, shas):
         r
         for r in items.entries(notes)
         if r.path == args.note
+        and not r.checked
         and diff in notes[r.path][r.number]
         and args.description in notes[r.path][r.number]
     ]
@@ -140,7 +138,5 @@ if __name__ == "__main__":
     ).splitlines()
     if not set(shas).issubset(commits):
         parser.error("Commit could not be verified in the standing PR.")
-    Path(".cache").mkdir(exist_ok=True)
-    with closing(sqlite3.connect(".cache/items.sqlite", timeout=60)) as lock:
-        lock.execute("BEGIN EXCLUSIVE")
+    with items.locked():
         record(args, pr, shas)

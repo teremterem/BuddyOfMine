@@ -13,7 +13,6 @@ scripts = Path(__file__).resolve().parents[1] / "scripts"
 with patch.object(sys, "path", [str(scripts), *sys.path]):
     import checkpoint
     import checkpoint_finish as finish
-    import retire_review
 
     reports = runpy.run_path(str(scripts / "ritual-reports.py"))
 
@@ -85,7 +84,12 @@ class TestCheckpoint:
     def record(self, subject, body, model):
         Path("journal").mkdir(exist_ok=True)
         with Path("journal/day.md").open("a") as stream:
-            stream.write(body + "\n")
+            moment = finish.turn.notebook_time()
+            stream.write(
+                finish.turn.journal_tools.compose(
+                    moment, [(finish.turn.notebook.CHECKPOINT, body)]
+                )
+            )
         self.commit(subject)
         git("push", "origin", "main")
 
@@ -134,17 +138,22 @@ class TestCheckpoint:
     def run_finish(self):
         finish.complete(1, "test", checkpoint.inspect)
 
-    def test_manual_summary_is_not_a_checkpoint_record(self):
+    def test_only_checkpoint_entries_count_as_a_record(self):
         marker = f"Merged checkpoint [PR #1]({self.pr['url']})"
-        summary = Path("journal/manual-changes/2026/12/17/example.md")
-        summary.parent.mkdir(parents=True)
-        summary.write_text(marker)
-        self.commit("summary only")
+        page = Path("journal/2026/12/17.md")
+        page.parent.mkdir(parents=True)
+        moment = finish.turn.notebook_time()
+        quotes = [(kind, marker) for kind in finish.turn.notebook.TYPES[:-1]]
+        page.write_text(finish.turn.journal_tools.compose(moment, quotes))
+        self.commit("quotes only")
         assert not finish.recorded(marker)
-        entry = Path("journal/2026/12/17.md")
-        entry.parent.mkdir(parents=True)
-        entry.write_text(marker)
-        self.commit("journal entry")
+        with page.open("a") as stream:
+            stream.write(
+                finish.turn.journal_tools.compose(
+                    moment, [(finish.turn.notebook.CHECKPOINT, marker)]
+                )
+            )
+        self.commit("checkpoint entry")
         assert finish.recorded(marker)
 
     def test_lost_creation_response_and_completed_retry(self):
@@ -154,10 +163,10 @@ class TestCheckpoint:
         self.run_finish()
         assert len(self.drafts) == 1
         assert self.drafts[0]["title"] == "2026-12-12T145021+0200"
-        entries = Path("journal/day.md").read_text().splitlines()
+        entries = list(finish.turn.notebook.parse(Path("journal/day.md").read_text()))
         assert len(entries) == 2
-        assert f"[PR #1]({self.pr['url']})" in entries[0]
-        assert f"[PR #2]({self.drafts[0]['html_url']})" in entries[1]
+        assert f"[PR #1]({self.pr['url']})" in entries[0][3]
+        assert f"[PR #2]({self.drafts[0]['html_url']})" in entries[1][3]
         assert git("rev-parse", self.pr["title"]) == self.merge
         assert git("rev-list", "--count", self.merge + "..origin/main") == "2"
 
@@ -238,72 +247,6 @@ class TestCheckpoint:
         with pytest.raises(SystemExit, match="Lost response"):
             self.run_finish()
         assert git("rev-list", "--count", self.merge + "..origin/main") == "1"
-
-    def test_mixed_changes(self):
-        for name in ("one.md", "two.md"):
-            Path(name).write_text("other")
-        self.commit(finish.turn.commit_message("Preserve manual changes", "test"))
-        git("push", "origin", "main")
-        with pytest.raises(SystemExit, match="ordinary manual-change"):
-            retire_review.retire(git("rev-parse", "HEAD"))
-        assert not Path("archive").exists()
-
-    @pytest.mark.parametrize(
-        "domain",
-        [
-            pytest.param(Path("domains/tools/reviews/example.md"), id="nested"),
-            pytest.param(Path("domains/example.md"), id="root"),
-        ],
-    )
-    def test_review(self, domain, monkeypatch, subtests):
-        items = retire_review.items
-        domain.parent.mkdir(parents=True)
-        index = items.UNPLANNED
-        index.parent.mkdir()
-        monkeypatch.setattr(
-            retire_review, "github_url", lambda: "https://github.com/example/notebook"
-        )
-        url = "https://github.com/example/notebook/pull/94"
-        label = f"- [ ] Review the rename. [PR #94]({url}), [commit {self.main[:7]}]({url}/commits/{self.main}). "
-        for src, target in [(domain, index), (index, domain)]:
-            src.write_text(
-                "# Title\n\nIntro\n\n"
-                + label
-                + items.item_link("ABCDE", src, target)
-                + "\n"
-            )
-        notes = items.read_notes()
-        entries = list(items.entries(notes))
-        for pr_label in ("Standing PR", "PR #93"):
-            with subtests.test(pr_label=pr_label):
-                alternate = {
-                    path: [line.replace("[PR #94]", f"[{pr_label}]") for line in lines]
-                    for path, lines in notes.items()
-                }
-                with pytest.raises(SystemExit, match="ordinary manual-change"):
-                    retire_review.verify_pair(alternate, entries)
-        with (
-            patch.object(
-                retire_review,
-                "github_url",
-                return_value="https://github.com/example/other",
-            ),
-            pytest.raises(SystemExit),
-        ):
-            retire_review.verify_pair(notes, entries)
-        self.commit("review")
-        index.write_text(index.read_text().replace("[ ]", "[x]"))
-        self.commit(finish.turn.commit_message("Preserve manual changes", "test"))
-        git("push", "origin", "main")
-        sha = git("rev-parse", "HEAD")
-        retire_review.retire(sha)
-        files = list(Path("archive").rglob("*.md"))
-        assert len(files) == 2
-        for src, target in [files, files[::-1]]:
-            assert items.item_link("ABCDE", src, target) in src.read_text()
-        assert "ABCDE" not in domain.read_text() + index.read_text()
-        (summary,) = Path("journal/manual-changes").rglob("*.md")
-        assert f"[Preservation commit {sha[:7]}]" in summary.read_text()
 
 
 def test_parallel_and_head_guard():

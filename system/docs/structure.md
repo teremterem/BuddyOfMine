@@ -9,24 +9,23 @@ BuddyOfMine is a Markdown repository for Obsidian and GitHub. Work directly on `
 ```text
 README.md                       home and domain navigation
 AGENTS.md                       assistant instructions
-archive/YYYY/MM/DD/             archived and removed public material by date
+archive/YYYY/MM/DD/             archived public material by date
 priorities/                     priority lists, organized as the user chooses
-  UNPLANNED.md                  exists while items await prioritization
+  eisenhower/UNPLANNED.md       exists while items await prioritization
   eisenhower/do-today.md
   eisenhower/important.md
   eisenhower/urgent.md
-  eisenhower/will-never-do.md
-  closed.md                     holds completed items and their reserved IDs
-  set-aside/                    saved priority lists
+  eisenhower/will-not-do.md
+  set-aside/                    dated folders of saved Eisenhower lists and Unplanned
 domains/                        current subject notes and item references
   README.md                     domain guide and connected checkout registry
 backstage/                      private drafting space
   YYYY/MM/DD/                   consumed or archived private material by date
-journal/YYYY/MM/DD.md           conversation records with timestamps
-journal/manual-changes/YYYY/MM/DD/<full-commit-hash>.md summary of pre-existing uncommitted work
+journal/YYYY/MM/DD.md           typed entries with timestamps, including manual changes and closed items
 system/docs/                    setup and repository guides
   glossary.md                   shared vocabulary
   item-workflow.md              tracking and prioritizing items
+  journal.md                    what the journal records and how to search it
   structure.md                  this guide
 system/tests/                   automated tests
 system/rituals/                 procedures loaded for the relevant operation
@@ -60,11 +59,11 @@ Links open the whole note. When referring to a section, name its exact heading i
 
 ## Journal and archives
 
-Except for a routine, clean [activation](../rituals/activate.md), record every user turn in `journal/YYYY/MM/DD.md`, with an actual ISO timestamp in the notebook time zone. Timestamps use [the glossary’s recording-time convention](glossary.md), without per-entry labels. Keep known timestamps ascending. Only dates containing both timed and untimed entries need separate grouping headings; missing times remain unknown.
+Except for a routine, clean [activation](../rituals/activate.md), record every user turn in `journal/YYYY/MM/DD.md`, with an actual ISO timestamp in the notebook time zone and an entry type in each heading. [How does the journal work?](journal.md) explains the types, and the [scripts guide](../scripts/README.md) has the search options. [Deleted public material](../rituals/record-deleted-material.md) gets an entry linking to its last version. Timestamps use [the glossary’s recording-time convention](glossary.md), without per-entry labels. Keep known timestamps ascending. Only dates containing both timed and untimed entries need separate grouping headings; missing times remain unknown.
 
 Reference archives retain their original research date and are not freshly verified just because they move. Archiving does not imply completion. Git retains earlier versions of changed or deleted notes.
 
-Use the same day folder for [removed public material](../rituals/preserve-deleted-material.md) and explicit archives. On an explicit request to [archive specified material](../rituals/archive.md), use `archive/YYYY/MM/DD/` with the notebook date of archival. Keep the subject path beneath the day folder. When archiving an external reference, keep it under a `references/` folder beneath the repository-root `archive/` so its source protections continue to apply.
+On an explicit request to [archive specified material](../rituals/archive.md), use `archive/YYYY/MM/DD/` with the notebook date of archival. Keep the subject path beneath the day folder. When archiving an external reference, keep it under a `references/` folder beneath the repository-root `archive/` so its source protections continue to apply.
 
 ## Backstage
 
@@ -76,7 +75,7 @@ Invoked PR-comment resolution permits reading only the backstage file directly c
 
 See [AGENTS.md — Rituals](../../AGENTS.md) for the procedure that matches each operation.
 
-The public link checker rejects relative links from active maintained documents into the root archive. It permits archive links in the journal, manual-change summaries and the archive itself.
+The public link checker rejects relative links from active maintained documents into the root archive. It permits archive links in the journal and the archive itself.
 
 Run `uv run python system/scripts/check-links.py` and public whitespace checks as required by the rituals. The versioned pre-commit hook additionally validates staged public notes and staged whitespace on every ordinary commit in a configured clone. It excludes backstage without reading its contents. See [Install or repair Buddy’s environment](installation-guide.md) for hook setup. The hook uses Git and uv with a Python interpreter compatible with [pyproject.toml](../../pyproject.toml). Manual validation instructions remain in force.
 

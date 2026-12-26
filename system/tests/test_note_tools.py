@@ -18,7 +18,6 @@ with patch.object(sys, "path", [str(scripts), *sys.path]):
     import vtt_transcript
 
     check_links = runpy.run_path(str(scripts / "check-links.py"))["main"]
-    preserve = runpy.run_path(str(scripts / "preserve-excerpt.py"))["preserve"]
 
 
 class TestNoteTools:
@@ -80,40 +79,6 @@ class TestNoteTools:
             == "[read](../../old/other.md?q=1#top)\n" + example
         )
 
-    def test_excerpt_uses_committed_lines_and_preserves_earlier_copy(
-        self, capsys, monkeypatch
-    ):
-        for name in [name for name in os.environ if name.startswith("GIT_")]:
-            monkeypatch.delenv(name)
-
-        def git(*args):
-            return subprocess.check_output(["git", *args], text=True).strip()
-
-        git("init", "-q")
-        note = Path("note.md")
-        note.write_text("# Title\n## Section\nfirst\nlast\nextra\n")
-        git("add", "--all")
-        git(
-            "-c",
-            "user.name=Test",
-            "-c",
-            "user.email=test@example.com",
-            "commit",
-            "--no-gpg-sign",
-            "-qm",
-            "fixture",
-        )
-        sha = git("rev-parse", "HEAD")
-        note.write_text("changed")
-        preserve(sha, note, (3, 4))
-        preserve(sha, note, (3, 3))
-        first, second = map(Path, capsys.readouterr().out.splitlines())
-        assert first != second
-        assert first.read_text().endswith("## Section\n\nfirst\nlast\n")
-        assert second.read_text().endswith("## Section\n\nfirst\n")
-        with pytest.raises(SystemExit, match="inclusive"):
-            preserve(sha, note, (0, 1))
-
     def test_scope_candidates_exclude_private_and_history(self):
         for folder in ("guide", "setup", "backstage", "archive", "references"):
             Path(folder).mkdir(exist_ok=True)
@@ -124,18 +89,119 @@ class TestNoteTools:
         assert len(matches) == 2
         assert "source.md:2 also occurs at setup/copy.md:1" in matches
 
-    def test_discovery_summary_labels_the_preservation_commit(self, monkeypatch):
-        monkeypatch.setattr(
-            discovery, "github_url", lambda: "https://github.com/example/notebook"
-        )
-        sha = "abcdef0123456789" * 2 + "abcdef01"
-        with patch.object(discovery, "git", side_effect=[sha.encode(), b"0", b""]):
-            discovery.summary(sha)
-        (summary,) = Path("journal/manual-changes").rglob("*.md")
-        assert (
-            f"[Preservation commit {sha[:7]}](https://github.com/example/notebook/commit/{sha})"
-            in summary.read_text()
-        )
+    def test_discovery_reports_changes_and_opens_the_journal_entry(
+        self, capsys, monkeypatch
+    ):
+        for name in [name for name in os.environ if name.startswith("GIT_")]:
+            monkeypatch.delenv(name)
+
+        def commit():
+            for args in (
+                ("add", "--all"),
+                ("config", "user.name", "Test"),
+                ("config", "user.email", "test@example.org"),
+                ("commit", "--no-gpg-sign", "--quiet", "-m", "fixture"),
+            ):
+                subprocess.run(["git", *args], check=True)
+
+        subprocess.run(["git", "init", "--quiet"], check=True)
+        note = Path("domains/note.md")
+        private = Path("backstage/private-name.md")
+        for path in (note, private):
+            path.parent.mkdir()
+            path.write_text("- [ ] Task\nOld text\n")
+        Path(".gitignore").write_text(".cache/\n")
+        commit()
+        for path in (note, private):
+            path.write_text("- [x] Task\n")
+        commit()
+        sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+        discovery.summary(sha[:7])
+        output = capsys.readouterr().out
+        assert "M domains/note.md\n  check completed-task sync\n" in output
+        assert "private-name" not in output
+        assert not Path("journal").exists()
+        ((path, draft),) = discovery.journal_tools.pending()
+        assert path.stem == f"manual-{sha}"
+        assert draft["commit"] == sha
+        assert draft["backstage"]
+        assert not draft["text"]
+
+    def test_pickup_searches_tracked_and_new_notes(self, capsys):
+        def git(*args):
+            subprocess.run(["git", *args], check=True, capture_output=True)
+
+        git("init", "--quiet")
+        discovery.pickup()
+        assert capsys.readouterr().out == "0 eligible comment locations.\n"
+
+        comment = "Text\n> @buddy Fix this\n"
+        for name in (
+            "tracked.md",
+            "deleted.md",
+            "backstage/new draft é.md",
+            "ignored/note.md",
+            ".hidden/note.md",
+            "folder/.hidden/note.md",
+            "notes.txt",
+        ):
+            Path(name).parent.mkdir(parents=True, exist_ok=True)
+            Path(name).write_text(comment)
+        Path("example.md").write_text("Write `@buddy` to leave a comment.\n")
+        Path("link.md").symlink_to("tracked.md")
+        Path(".gitignore").write_text("ignored/\n")
+        git("add", "tracked.md", "deleted.md", "link.md")
+        git("config", "color.ui", "always")
+        Path("deleted.md").unlink()
+
+        discovery.pickup()
+        assert sorted(capsys.readouterr().out.splitlines()) == [
+            "2 eligible comment locations.",
+            "backstage/new draft é.md:2-2",
+            "tracked.md:2-2",
+        ]
+
+    def test_pickup_stops_when_the_search_fails(self):
+        # A folder without a repository makes the Git search fail.
+        with (
+            patch.dict(os.environ, GIT_CEILING_DIRECTORIES=str(Path.cwd().parent)),
+            patch.dict(os.environ, GIT_DIR=str(Path.cwd() / "missing")),
+            pytest.raises(SystemExit, match="Comment search failed"),
+        ):
+            discovery.pickup()
+
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            ("- Parent\n    - Child @buddy Why?", [(1, 1)]),
+            ("- A\n    - B\n        - [ ] C @buddy Why?", [(2, 2)]),
+            ("1. A\n\n    - B @buddy Why?", [(2, 2)]),
+            ("- A\n\t- B @buddy Why?", [(1, 1)]),
+            ("- A\n    - B\n\n        More @buddy Why?", [(3, 3)]),
+            ("- A\n    - B\n      > @buddy Why?\n      > More\n    - C", [(2, 3)]),
+            ("- A\n    - > @buddy Why?\n      > More", [(1, 2)]),
+            ("Text\n    continued @buddy Why?", [(1, 1)]),
+        ],
+    )
+    def test_comments_in_nested_lists_are_eligible(self, text, expected):
+        assert list(discovery.comments(text.splitlines())) == expected
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "Text\n\n    code @buddy no",
+            "# Heading\n    code @buddy no",
+            "- A\n\n      code @buddy no",
+            "- A\n    - B\n\n          code @buddy no",
+            "- A\n\nText\n\n    code @buddy no",
+            "- A\n\n~~~\n~~~\n\n    code @buddy no",
+            "* * *\n\n    code @buddy no",
+            "- A\n    - B\n        ~~~\n        x @buddy no\n        ~~~",
+            "- A\n    - Write `x @buddy no` here",
+        ],
+    )
+    def test_code_near_lists_is_not_a_comment(self, text):
+        assert list(discovery.comments(text.splitlines())) == []
 
     def test_discovery_distinguishes_shifted_and_edited_comments(self):
         before = ["> @buddy request", "> details", "text @buddy next"]

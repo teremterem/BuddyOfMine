@@ -18,7 +18,7 @@ In text replies, sentences marked with attention cues go at the end of the respo
 
 ## Manual edits and delivery
 
-One request covers the ordinary steps of the named workflow through completion, including safe recovery after an interruption. For a local pickup this includes reconciling the same batch with newer remote work, publishing, syncing items, archiving confirmed reviews and refreshing the checkout. Buddy asks when the outcome is unclear or the scope changes. A pause or cancellation takes effect immediately. Host review can still require separate approval. Buddy offers two choices for optional work. It names the action it can take in this chat and explains what can safely proceed without it. Each chat starts independently from remote main when the pending edits are gone.
+One request covers the ordinary steps of the named workflow through completion, including safe recovery after an interruption. For a local pickup this includes reconciling the same batch with newer remote work, publishing, syncing items and refreshing the checkout. Buddy asks when the outcome is unclear or the scope changes. A pause or cancellation takes effect immediately. Host review can still require separate approval. Buddy offers two choices for optional work. It names the action it can take in this chat and explains what can safely proceed without it. Each chat starts independently from remote main when the pending edits are gone.
 
 | Situation | Choices and their effects |
 | --- | --- |

@@ -89,6 +89,9 @@ class TestWorkflow:
         monkeypatch.setattr(turn, "advance", MagicMock())
         monkeypatch.setattr(turn, "resume", MagicMock())
         monkeypatch.setattr(turn, "git", git)
+        monkeypatch.setattr(
+            turn.journal_tools, "handled_elsewhere", MagicMock(return_value=set())
+        )
 
         turn.preserve(base, model)
         assert git.call_args_list[-1].args[-1] == "Preserve manual changes" + suffix

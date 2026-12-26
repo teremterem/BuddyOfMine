@@ -11,6 +11,7 @@ import sys
 import time
 
 import checkpoint
+import journal_tools
 import turn
 from checkpoint import output
 from checkpoint_finish import complete, phase
@@ -139,6 +140,8 @@ def merge(args):
             raise SystemExit(
                 "HEAD is not the original checkpoint capture. Reconcile before continuing."
             )
+        if needs_capture:
+            journal_tools.ready()
         if pr["isDraft"]:
             output("gh", "pr", "ready", str(number), "--repo", repo)
         ready(number, pr)

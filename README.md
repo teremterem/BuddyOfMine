@@ -9,14 +9,14 @@
 [Browse all domains by question](domains/README.md). Choose the closest question, then follow the descriptions in each folder to the note about your subject.
 
 - [Priority lists](priorities/) show what needs attention. Each item’s ID links to the note with its context.
-- [Journal](journal/) records what we discussed and decided by date.
-- [Manual changes](journal/manual-changes/) summarizes edits Buddy found at the start of a turn.
+- [Journal](journal/) records by date what we discussed and decided, and the edits you made yourself.
 
 ## How does Buddy organize material?
 
 - [Find a subject](system/rituals/find-a-subject.md) explains how Buddy follows related notes and checks a possible match.
 - [Repository structure](system/docs/structure.md) explains where notes belong and how folder guides connect them.
 - [Item workflow](system/docs/item-workflow.md) covers capturing, prioritizing, closing and reopening items.
+- [Journal](system/docs/journal.md) explains what gets recorded each day and how to look it up.
 - [Attention cues and choices](system/docs/attention-cues.md) explains when Buddy asks for a decision, reports a blocker or gives a warning.
 - [Glossary](system/docs/glossary.md) defines the terms used in these guides.
 

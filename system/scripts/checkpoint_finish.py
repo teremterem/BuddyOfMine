@@ -11,6 +11,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from time import monotonic
 
+import notebook
 import turn
 from checkpoint import ancestor, output, tag_name
 from parallel import has_subject
@@ -81,29 +82,35 @@ def publish(tag, merged, local, remote):
 
 
 def recorded(marker):
-    """Check for a literal marker in the journal committed at HEAD.
+    """Check for a literal marker in the checkpoint entries committed at HEAD.
 
-    A failed Git search must stop recovery because an unknown result could lead to a
-    duplicate journal entry.
+    Any other entry could quote the marker, so only Checkpoint entries count. A failed
+    Git search must stop recovery because an unknown result could lead to a duplicate
+    journal entry.
     """
     result = subprocess.run(
         [
             "git",
             "grep",
-            "-q",
+            "-l",
+            "-z",
             "-F",
             marker,
             "HEAD",
             "--",
             "journal/",
-            ":(exclude)journal/manual-changes/**",
         ],
         capture_output=True,
         check=False,
     )
     if result.returncode not in (0, 1):
         raise SystemExit("Cannot verify checkpoint journal.")
-    return result.returncode == 0
+    return any(
+        kind == notebook.CHECKPOINT and marker in text
+        for name in result.stdout.split(b"\0")
+        if name
+        for _, _, kind, text in notebook.parse(turn.git("show", name).decode())
+    )
 
 
 def record(subject, body, model):
@@ -122,6 +129,8 @@ def record(subject, body, model):
             model,
             "--subject",
             subject,
+            "--type",
+            notebook.CHECKPOINT,
         ],
         input=body,
         text=True,
@@ -146,7 +155,7 @@ def recover(number):
         ):
             # A pending finish may own a journal edit, never unrelated work.
             if turn.dirty():
-                journal = state["journal"]
+                page = state["journal"]
                 if turn.git(
                     "status",
                     "--porcelain=v1",
@@ -154,7 +163,7 @@ def recover(number):
                     "--untracked-files=all",
                     "--",
                     ".",
-                    f":(exclude){journal}",
+                    f":(exclude){page}",
                 ):
                     raise SystemExit("Unrelated changes during checkpoint recovery.")
             subprocess.run(

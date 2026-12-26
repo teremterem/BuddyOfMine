@@ -623,7 +623,8 @@ class TestChats:
             os.chdir(path)
             Path(name).touch()
             Path("journal.md").write_text(
-                f"# Day\n\n## 2026-01-01T10:{minute}:00+02:00\n\n{name}\n"
+                f"# Day\n\n## 2026-01-01T10:{minute}:00+02:00 — User request\n\n{name}\n"
+                f"\n## 2026-01-01T10:{minute}:00+02:00 — Manual change\n\n{name} edits\n"
             )
             self.commit(name)
             state = {"commit": turn.head(), "journal": "journal.md", "message": "test"}
@@ -634,8 +635,9 @@ class TestChats:
         assert Path("a").exists() and Path("b").exists()
         assert turn.head() == p.tip()
         data = Path("journal.md").read_text()
-        assert data.count("## ") == 2
-        assert data.index("10:01") < data.index("10:02")
+        assert data.count("## ") == 4
+        order = ["\nb\n", "\nb edits\n", "\na\n", "\na edits\n"]
+        assert sorted(order, key=data.index) == order
 
     def test_overlap_needs_review(self):
         a = self.open("a")
