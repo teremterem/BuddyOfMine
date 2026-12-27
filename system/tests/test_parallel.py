@@ -72,7 +72,7 @@ class TestChats:
         p.git("add", "--all")
         p.git("commit", "-m", message)
 
-    def open(self, name, edits=None, delivery=None):
+    def open(self, name, edits=None, delivery=None, worktrees="../worktrees"):
         os.chdir(self.root)
         p.begin(
             Namespace(
@@ -81,6 +81,7 @@ class TestChats:
                 model="test",
                 edits=edits,
                 delivery=delivery,
+                worktrees=str(worktrees),
             ),
             lambda base, model: self.commit(
                 p.commit_message("Preserve manual changes", model)
@@ -109,7 +110,14 @@ class TestChats:
             pytest.raises(SystemExit),
         ):
             p.begin(
-                Namespace(chat=None, new=True, edits=None, delivery=None), turn.preserve
+                Namespace(
+                    chat=None,
+                    new=True,
+                    edits=None,
+                    delivery=None,
+                    worktrees="../worktrees",
+                ),
+                turn.preserve,
             )
         output = self.log()
         name = output.split("--chat ")[1].split()[0]
@@ -126,10 +134,42 @@ class TestChats:
         assert chat == Path.cwd()
         assert self.log().count("--chat " + name) == 3
 
+    def test_worktree_goes_where_the_harness_keeps_them(self):
+        name = chat_id("a")
+        inside = self.open("a", worktrees=".harness/worktrees")
+        assert inside == self.root / ".harness/worktrees" / name / "repo"
+        # A nested worktree must not look like a local edit of the regular checkout.
+        assert p.git("status", "--porcelain", cwd=self.root) == ""
+        Path("draft").touch()
+        assert p.git("status", "--porcelain") == "?? draft"
+        Path("draft").unlink()
+        elsewhere = self.open("b", worktrees="~/harness")
+        assert elsewhere == Path.home() / "harness" / chat_id("b") / "repo"
+        assert not (elsewhere.parent / ".gitignore").exists()
+        # A chat keeps its worktree when a later turn names another folder.
+        assert self.open("a", worktrees="~/harness") == inside
+        assert not (Path.home() / "harness" / name).exists()
+
+    def test_start_requires_a_worktree_folder(self):
+        result = subprocess.run(
+            [sys.executable, scripts / "turn.py", "start", "--new"],
+            check=False,
+            capture_output=True,
+        )
+        assert result.returncode == 2
+        assert b"--worktrees" in result.stderr
+
     def test_start_requires_exactly_one_identity_option(self):
         for options in ([], ["--new", "--chat", "x"]):
             result = subprocess.run(
-                [sys.executable, scripts / "turn.py", "start", *options],
+                [
+                    sys.executable,
+                    scripts / "turn.py",
+                    "start",
+                    "--worktrees",
+                    "x",
+                    *options,
+                ],
                 check=False,
                 capture_output=True,
             )
@@ -210,6 +250,7 @@ class TestChats:
                 model="test",
                 edits="process",
                 delivery=None,
+                worktrees="../worktrees",
             ),
             turn.preserve,
         )
@@ -400,6 +441,7 @@ class TestChats:
                     model="test",
                     edits="process",
                     delivery=None,
+                    worktrees="../worktrees",
                 ),
                 lambda *_: sys.exit(1),
             )
@@ -482,6 +524,7 @@ class TestChats:
                     new=False,
                     edits=None,
                     delivery=None,
+                    worktrees="../worktrees",
                     model="test",
                 )
             )
@@ -502,7 +545,12 @@ class TestChats:
         ):
             turn.start(
                 Namespace(
-                    chat=None, new=True, edits=None, delivery=None, model="test model"
+                    chat=None,
+                    new=True,
+                    edits=None,
+                    delivery=None,
+                    worktrees="../worktrees",
+                    model="test model",
                 )
             )
             output = self.log()

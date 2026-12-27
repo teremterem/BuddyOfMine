@@ -58,16 +58,22 @@ Sync reports each newly assigned ID with its domain and priority paths after sav
 
 ```sh
 # Once for a new conversation
-uv run python system/scripts/turn.py start --new --model "<actual model>"
+uv run python system/scripts/turn.py start --new --worktrees "<harness worktree folder>" --model "<actual model>"
 # Every retry and later turn
-uv run python system/scripts/turn.py start --chat ID --model "<actual model>"
+uv run python system/scripts/turn.py start --chat ID --worktrees "<harness worktree folder>" --model "<actual model>"
 ```
 
 When Git needs escalation, request it for the whole uv invocation on the first attempt. A temporary file failure under `~/.cache/uv` can occur before Python starts. A writable `UV_CACHE_DIR` can help local commands such as help, though a fresh cache may need downloads.
 
 The first synchronization on an ordinary start is a fast-forward-only pull of regular main from origin, without rebase or autostash. Startup records the pre-pull HEAD for instruction comparisons. A shared [lock](../docs/script-locks.md) serializes Buddy’s regular pulls across chats, including their safety checks. A chat waits up to 10 minutes for it. External Git commands can still race. Local edits and pending preservation take the manual handling path first. Off `main`, including detached HEAD, startup and refresh skip regular processing with one warning in chat and no recovery prompt. The detached fetch and connected repository pulls still run. An unsafe Git operation on `main` stops startup. A failed regular pull is reported with options and the detached checkout still requires its own successful fetch.
 
-The helper checks regular main without optional index writes before syncing. It fetches remote main, creates or advances a detached worktree under `~/.codex/worktrees/<chat>/<repo>` and prints its path, instruction changes and HEAD. Use that path as the working directory for subsequent commands. Attach it in Codex. Each conversation keeps its own index and ignored recovery files.
+The helper checks regular main without optional index writes before syncing. It fetches remote main, creates or advances a detached worktree at `<worktrees>/<chat>/<repo>` and prints its path, instruction changes and HEAD. Use that path as the working directory for subsequent commands. Attach it to the chat if the harness supports that. Each conversation keeps its own index and ignored recovery files.
+
+`--worktrees` is the folder where the harness you are running in normally keeps its Git worktrees. Buddy has no built-in location, because each harness has its own. Take the folder from the harness's tool descriptions, settings or documentation, never from the location of older worktrees, which may belong to another harness. For example, Claude Code uses `.claude/worktrees` in the repository and Codex uses `worktrees` in its home folder, normally `~/.codex`. If the harness has no such folder, use `.cache/worktrees`.
+
+- A relative folder starts from the regular checkout.
+- If the chat already has a worktree, Buddy keeps using it wherever it is, even if the folder differs.
+- For a worktree inside the regular checkout, Buddy adds a `.gitignore` next to it so that it never shows up as a local change.
 
 `--new` generates a random UUID. Every start prints the exact `--chat ID` needed to locate the conversation’s worktree and asks the agent to keep it in context summaries, even before a local edit decision. Reuse that argument unchanged, including with `--edits` and `--delivery`. Startup requires exactly one identity option and ignores harness IDs. If the ID is lost, check the previous output or the verified worktree path. The temporary `.remote` suffix belongs only to the separate delivery checkout.
 
@@ -113,7 +119,7 @@ The decision message identifies uncommitted edits in the user’s regular Buddy 
 - `--edits process` rechecks the batch, stages everything including backstage, commits without the pre-commit hook and pushes the saved SHA immediately. After the push attempt it enters the detached chat checkout, fetches main to verify publication and advances the checkout. After verification it calls [pre_commit.py](pre_commit.py) directly with `--preserved SHA`. The script reads changed paths and blob IDs from the commit and its parent. A temporary index holds the saved snapshot for validation and collecting fixes. Only the formatting patch is applied to the detached chat checkout for the follow-up commit. If the patch fails, reconcile the reported files with current main before finishing. Record hook failures in the journal entry and repair them before publication of the follow-up. A failed fetch gets one retry. If the commit is absent and a fast-forward is possible, the initial attempt gets one detached push retry followed by verification. On a fresh divergent delivery the helper prepares an uncommitted merge in the detached checkout. Inspect the parents and changes, resolve determined outcomes and follow [recovery](../rituals/recover-from-a-failed-pull.md) before publication. Keep validation findings.
 - `--edits continue` leaves the regular files alone and starts at remote main.
 
-For a saved commit, repeat `uv run python system/scripts/turn.py start --chat ID --model MODEL` under the same chat ID to verify without pushing. For the same approved batch, resume a pending merge or use `--delivery recover` if absent from verified main. Use `--delivery continue` only on explicit suspension. See [manual changes](../rituals/handle-uncommitted-changes.md).
+For a saved commit, repeat `uv run python system/scripts/turn.py start --chat ID --worktrees FOLDER --model MODEL` under the same chat ID to verify without pushing. For the same approved batch, resume a pending merge or use `--delivery recover` if absent from verified main. Use `--delivery continue` only on explicit suspension. See [manual changes](../rituals/handle-uncommitted-changes.md).
 
 - `--delivery recover` rechecks remote main, then retries the exact saved SHA from the detached checkout or prepares a divergent merge there for [review](../rituals/recover-from-a-failed-pull.md).
 - `--delivery continue` requires verified remote main. When it lacks the commit, start selects a separate detached checkout for this chat, leaving the saved delivery and any pending merge intact. Use that checkout for finish and resume. Return to this chat for recovery. If main already contains the commit, normal validation and follow-up apply.
