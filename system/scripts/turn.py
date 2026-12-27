@@ -219,10 +219,10 @@ def plan_items(page, drafts):
             notes = items.read_notes()
             originals = items.original_text(notes)
             closed = items.read_closures()
-            assigned = items.update(notes, "sync", None, None, closed)
+            assigned = items.update(notes, closed)
             rows = items.close(notes, page, closed, skip)
             changes = items.planned_changes(notes, originals)
-    except ValueError as error:
+    except (TimeoutError, ValueError) as error:
         raise SystemExit(str(error)) from None
     for key, domain, priority in assigned:
         print(f"New item {key} | {domain} | {'closed' if key in rows else priority}")
@@ -242,7 +242,8 @@ def write_items(state, path):
     with items.locked():
         for name, change in state.get("items", {}).items():
             note = Path(name)
-            current = digest(note.read_bytes() if note.exists() else b"")
+            # Planning read the note as text, which turns CRLF line endings into LF.
+            current = digest(note.read_text().encode() if note.exists() else b"")
             if current == digest((change["content"] or "").encode()):
                 continue
             if current != change["before"]:

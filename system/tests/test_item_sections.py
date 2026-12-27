@@ -14,7 +14,7 @@ def notebook(tmp_path, monkeypatch):
     items.DOMAINS.mkdir()
 
 
-def test_capture_move_and_manual_sort():
+def test_capture_and_manual_sort():
     domain = items.DOMAINS / "a folder/work.md"
     other = items.DOMAINS / "other.md"
     nested = items.PRIORITIES / "plans/next list.md"
@@ -23,15 +23,18 @@ def test_capture_move_and_manual_sort():
         nested: [],
         items.UNPLANNED: [],
     }
-    assigned = items.update(notes, "sync", None, None)
+    assigned = items.update(notes)
     assert items.UNPLANNED == Path("priorities/eisenhower/UNPLANNED.md")
     assert notes[items.UNPLANNED][0] == "# Unplanned\n"
     (key,) = items.validate(notes)
     assert assigned == [(key, domain, items.UNPLANNED)]
-    assert items.update(notes, "sync", None, None) == []
+    assert items.update(notes) == []
     assert f"[{key}](../../domains/a%20folder/work.md)" in notes[items.UNPLANNED][-1]
     notes[other] = [f"- [ ] Context [{key}](old.md)\n"]
-    items.update(notes, "move", key, nested)
+    notes[nested].append(
+        items.relocate(notes[items.UNPLANNED].pop(), items.UNPLANNED, nested)
+    )
+    items.update(notes)
     assert "[more](../../domains/a%20folder/more.md)" in notes[nested][-1]
     for path in (domain, other):
         assert "priorities/plans/next%20list.md)" in notes[path][0]
@@ -40,8 +43,64 @@ def test_capture_move_and_manual_sort():
     )
     with pytest.raises(ValueError, match="must link"):
         items.validate(notes)
-    items.update(notes, "sync", None, None)
+    items.update(notes)
     assert "UNPLANNED.md)" in notes[other][0]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        pytest.param(
+            "- [ ] A\n    - [ ] B\n        - [ ] C\n    - [ ] D\n- [ ] E\n",
+            ["- [ ] A", "    - [ ] B", "        - [ ] C", "    - [ ] D", "- [ ] E"],
+            id="several levels",
+        ),
+        pytest.param(
+            "- [ ] A\n\n  Prose\n\n  - Plain bullet\n    - [ ] B\n\nText\n\n- [ ] C\n",
+            ["- [ ] A", "    - [ ] B", "- [ ] C"],
+            id="text and a plain bullet in between",
+        ),
+        pytest.param(
+            "- [ ] A\n\t- [x] B\n",
+            ["- [ ] A", "    - [x] B"],
+            id="tab and a checked sub-item",
+        ),
+        pytest.param(
+            "- [ ] Old [ABC12](../priorities/next.md)\n    - [ ] A\n        - [ ] B\n    - [ ] C\n",
+            ["- [ ] A", "    - [ ] B", "- [ ] C"],
+            id="parent already in a list",
+        ),
+        pytest.param(
+            "- Plain bullet\n    - [ ] A\n    - [ ] B\n",
+            ["- [ ] A", "- [ ] B"],
+            id="no parent item",
+        ),
+    ],
+)
+def test_new_sub_items_stay_below_a_new_parent(text, expected):
+    domain = items.DOMAINS / "work.md"
+    later = items.DOMAINS / "zoo.md"
+    waiting = "- [ ] Waiting [ABC34](../../domains/zoo.md)\n"
+    notes = {
+        items.PRIORITIES / "next.md": ["- [ ] Old [ABC12](../domains/zoo.md)\n"],
+        items.UNPLANNED: [f"## {items.today()}\n", "\n", waiting],
+        domain: text.splitlines(keepends=True),
+        later: [
+            "- [ ] Old [ABC12](../priorities/next.md)\n",
+            "- [ ] Waiting [ABC34](../priorities/eisenhower/UNPLANNED.md)\n",
+            "    - [ ] Last\n",
+        ],
+    }
+    before = [line[: line.find("- [")] for line in notes[domain]]
+    items.update(notes)
+    rows = [line for line in notes[items.UNPLANNED] if items.BOX.match(line)]
+    assert [row.rpartition(" [")[0] for row in rows] == [
+        *expected,
+        "- [ ] Last",
+        "- [ ] Waiting",
+    ]
+    assert [line[: line.find("- [")] for line in notes[domain]] == before
+    assert items.update(notes) == []
 
 
 def test_reports_every_missing_id_even_with_a_duplicate():
@@ -97,7 +156,7 @@ def test_set_aside_lists_and_links(subtests):
     intro += "[Inbox](../priorities/eisenhower/UNPLANNED.md)\n"
     domain.write_text(intro + "- [ ] Next\n")
     notes = items.read_notes()
-    items.update(notes, "sync", None, None)
+    items.update(notes)
     for path, lines in notes.items():
         items.write_note(path, "".join(lines))
     today = items.PRIORITIES / "eisenhower/do-today.md"
@@ -235,7 +294,7 @@ def test_sync_removes_an_empty_unplanned_but_keeps_custom_text(extra):
     items.UNPLANNED.write_text(f"# {title}\n\n{purpose}\n\n## 2026-12-22\n{extra}")
     notes = items.read_notes()
     originals = items.original_text(notes)
-    items.update(notes, "sync", None, None)
+    items.update(notes)
     items.save_changes(notes, originals)
     assert items.UNPLANNED.exists() == bool(extra)
 
@@ -249,7 +308,7 @@ def test_first_item_after_reset(state):
     domain.write_text(f"- [{state}] First item\n")
     notes = items.read_notes()
     originals = items.original_text(notes)
-    items.update(notes, "sync", None, None)
+    items.update(notes)
     items.save_changes(notes, originals)
     text = items.UNPLANNED.read_text()
     assert f"## {items.today()}\n" in text
@@ -292,11 +351,9 @@ def test_checked_item_waits_then_closes_into_the_journal(copy):
     if not copy:
         del notes[WORK][0]
     closed = {}
-    items.update(notes, "sync", None, None, closed)
+    items.update(notes, closed)
     assert "- [x] Done" in "".join(notes[SOURCE])
     assert ("- [x] Done" in notes[WORK][0]) == copy
-    with pytest.raises(ValueError, match="checked"):
-        items.update(notes, "move", "ABC12", Path("priorities/other.md"), closed)
     rows = items.close(notes, PAGE, closed)
     assert rows == {
         "ABC12": "- [x] Done with [details](../../../domains/more.md)."
@@ -309,60 +366,165 @@ def test_checked_item_waits_then_closes_into_the_journal(copy):
     assert ("[ABC12](../journal/2026/12/24.md)" in notes[WORK][0]) == copy
     # Later syncs leave the closed copy alone.
     before = {path: lines.copy() for path, lines in notes.items()}
-    items.update(notes, "sync", None, None, closed)
+    items.update(notes, closed)
     assert notes == before
 
 
-@pytest.mark.parametrize("copy", [True, False])
-def test_reopen_restores_a_closed_item_under_its_id(copy):
+def test_mentions_in_domain_notes_follow_their_item():
+    notes = example()
+    old = "../priorities/old.md"
+    other = items.DOMAINS / "sub/other.md"
+    plain = (
+        f"`[DEF34]({old})` [DEF34](https://example.org/x.md) [ZZZZ9]({old}) DEF34\n"
+        f"```\n[DEF34]({old})\n```\n"
+    )
+    notes[other] = [
+        f"# After [DEF34]({old})\n",
+        f"See [ABC12]({old}) and [DEF34]({old}), `code`, then [DEF34]({old}).\n",
+        f"- [ ] Wait for [DEF34]({old}) first. [GHJ56]({old})\n",
+        *plain.splitlines(True),
+    ]
+    notes[SOURCE].append("After [GHJ56](../domains/work.md) more.\n")
+    priority = notes[SOURCE][-1]
+    closed = {}
+    items.update(notes, closed)
+    now = "../../priorities/do-now.md"
+    assert notes[other][0] == f"# After [DEF34]({now})\n"
+    assert notes[other][1] == (
+        f"See [ABC12]({now}) and [DEF34]({now}), `code`, then [DEF34]({now}).\n"
+    )
+    assert notes[other][2] == f"- [ ] Wait for [DEF34]({now}) first. [GHJ56]({now})\n"
+    assert "".join(notes[other][3:]) == plain
+    # Closing one item sends only its mentions to the journal.
+    items.close(notes, PAGE, closed)
+    assert "See [ABC12](../../journal/2026/12/24.md) and [DEF34](" in notes[other][1]
+    assert priority in notes[SOURCE]
+
+
+@pytest.mark.parametrize(
+    ("below", "journal", "left"),
+    [
+        pytest.param(
+            "\n    - Seat 14\n\n    Second [paragraph](../domains/more.md).\n",
+            "\n    - Seat 14\n\n    Second [paragraph](../../../domains/more.md).",
+            "",
+            id="detail after a blank line",
+        ),
+        pytest.param(
+            "\n    - [ ] Nested [GHJ56](../domains/work.md)\n\n        - Its detail\n",
+            "",
+            "- [ ] Nested [GHJ56](../domains/work.md)\n\n    - Its detail\n",
+            id="nested open item after a blank line",
+        ),
+        pytest.param(
+            "    - [ ] Nested [GHJ56](../domains/work.md)\n        - Its detail\n"
+            "    - Seat 14\n",
+            "    - Seat 14",
+            "- [ ] Nested [GHJ56](../domains/work.md)\n    - Its detail\n",
+            id="detail after a nested open item",
+        ),
+        pytest.param(
+            "    ```\n    - [ ] Sample [link](x.md)\n\n    ```\n    - Seat 14\n",
+            "    ```\n    - [ ] Sample [link](x.md)\n\n    ```\n    - Seat 14",
+            "",
+            id="checkbox example in a code block",
+        ),
+    ],
+)
+@pytest.mark.parametrize("indent", ["", "    "])
+def test_details_go_to_the_journal_with_their_item(below, journal, left, indent):
+    def shift(text):
+        """Nest the whole example below another open item."""
+        return "".join(
+            indent + line if line.strip() else line for line in text.splitlines(True)
+        )
+
+    row = "- [x] Book it [ABC12](../domains/work.md)\n"
+    before = "- [ ] Pack [DEF34](../domains/work.md)\n"
+    after = "- [ ] Leave [JKM78](../domains/work.md)\n"
+    notes = {
+        items.UNPLANNED: [],
+        SOURCE: (before + shift(row + below) + after).splitlines(True),
+        WORK: [
+            f"- [ ] Item [{key}](../priorities/do-now.md)\n"
+            for key in ("DEF34", "JKM78", *(["GHJ56"] if left else []))
+        ],
+    }
+    closed = {}
+    items.update(notes, closed)
+    rows = items.close(notes, PAGE, closed)
+    first = "- [x] Book it [ABC12](../../../domains/work.md)"
+    assert rows == {"ABC12": f"{first}\n{journal}".rstrip()}
+    assert "".join(notes[SOURCE]) == before + shift(left) + after
+    assert items.update(notes, closed) == []
+
+
+def test_reopening_by_hand_restores_a_closed_item_under_its_id():
     notes = example()
     closed = {}
-    items.update(notes, "sync", None, None, closed)
+    items.update(notes, closed)
     items.close(notes, PAGE, closed)
-    if copy:
-        notes[WORK][0] = notes[WORK][0].replace("[ ]", "[x]")
-    else:
-        del notes[WORK][0]
-    items.update(notes, "reopen", "ABC12", None, closed)
-    assert notes[items.UNPLANNED][-1] == (
-        "- [ ] Done with [details](../../domains/more.md). [ABC12](../../domains/work.md)\n"
-    )
-    (row,) = [line for line in notes[WORK] if "ABC12" in line]
-    assert row.startswith("- [ ] Done")
-    assert row.endswith("[ABC12](../priorities/eisenhower/UNPLANNED.md)\n")
-    # It is open again whatever the journal says, so it can move and close again.
-    items.update(notes, "move", "ABC12", Path("priorities/other.md"), closed)
-    with pytest.raises(ValueError, match="already open"):
-        items.update(notes, "reopen", "ABC12", None, closed)
-    with pytest.raises(ValueError, match="Unknown ID"):
-        items.update(notes, "reopen", "ZZZZZ", None, closed)
+    row = "- [ ] Done again [ABC12](../domains/work.md)\n"
+    # An unchecked domain copy alone is not enough.
+    notes[WORK][0] = "- [ ] Done again [ABC12](../journal/2026/12/24.md)\n"
+    with pytest.raises(ValueError, match="also add it to a priority list"):
+        items.update(notes, closed)
+    notes[SOURCE].append(row)
+    with pytest.raises(ValueError, match="as reopened"):
+        items.update(notes, closed)
+    closed.clear()
+    items.update(notes, closed)
+    assert notes[WORK][0].endswith("[ABC12](../priorities/do-now.md)\n")
+    # It can close again.
+    notes[SOURCE][-1] = row.replace("[ ]", "[x]")
+    items.update(notes, closed)
+    assert "ABC12" in items.close(notes, PAGE, closed)
 
 
-def test_reopen_unchecks_a_waiting_item_and_needs_an_existing_note():
+def test_moving_by_hand_is_checked():
     notes = example()
-    items.update(notes, "reopen", "ABC12", None, {})
-    assert "- [ ] Done with" in "".join(notes[SOURCE])
-    notes = {SOURCE: [], items.UNPLANNED: [], WORK: ["# Work\n"]}
-    line = "- [x] Old [ABC12](../../../domains/gone.md)"
-    with pytest.raises(ValueError, match="--note"):
-        items.update(notes, "reopen", "ABC12", None, {"ABC12": (PAGE, line)})
-    items.update(notes, "reopen", "ABC12", WORK, {"ABC12": (PAGE, line)})
-    assert notes[WORK][-1].startswith("- [ ] Old [ABC12](../priorities/")
+    other = Path("priorities/other.md")
+    items.update(notes, {})
+    row = notes[SOURCE].pop(-2)
+    assert "DEF34" in row
+    with pytest.raises(ValueError, match="DEF34 missing from priorities"):
+        items.update(notes, {})
+    notes[other] += [row, row]
+    with pytest.raises(ValueError, match="DEF34: duplicate"):
+        items.update(notes, {})
+    notes[other].pop()
+    items.update(notes, {})
+    assert "[DEF34](../priorities/other.md)" in "".join(notes[WORK])
 
 
 def test_unrecorded_unchecked_and_orphaned_items_are_errors():
     notes = {SOURCE: [], WORK: ["- [x] Done [ABC12](../priorities/closed.md)\n"]}
     with pytest.raises(ValueError, match="missing from priorities"):
         items.validate(notes, {})
-    closed = {"ABC12": (PAGE, "")}
+    closed = {"ABC12": PAGE}
     with pytest.raises(ValueError, match="must link to journal"):
         items.validate(notes, closed)
     notes[WORK] = ["- [ ] Done [ABC12](../journal/2026/12/24.md)\n"]
-    with pytest.raises(ValueError, match="use reopen"):
+    with pytest.raises(ValueError, match="to reopen it"):
         items.validate(notes, closed)
     notes = {SOURCE: ["- [x] Done [ABC12](../domains/gone.md)\n"], WORK: []}
     with pytest.raises(ValueError, match="existing domain note"):
         items.validate(notes, {})
+
+
+@pytest.mark.usefixtures("notebook")
+def test_closures_name_the_latest_page_and_skip_reopened_lines():
+    row = "[ABC12](../../../domains/work.md)"
+    mark = "**Reopened on [25 December 2026](25.md).** "
+    stamp = "2026-12-{}T10:00:00+02:00 — User request"
+    PAGE.parent.mkdir(parents=True)
+    later = PAGE.with_name("26.md")
+    PAGE.write_text(f"## {stamp.format(24)}\n\n**Closed**\n\n- {mark}Done. {row}\n")
+    assert items.read_closures() == {}
+    later.write_text(
+        f"## {stamp.format(26)}\n\n**Let go**\n\n- Done. Let go: no. {row}\n"
+    )
+    assert items.read_closures() == {"ABC12": later}
 
 
 @pytest.mark.usefixtures("notebook")
@@ -372,8 +534,52 @@ def test_new_ids_avoid_every_id_in_the_journal(monkeypatch):
     letters = iter("AAAAABBBBB")
     monkeypatch.setattr(items.secrets, "choice", lambda _: next(letters))
     notes = {items.UNPLANNED: [], WORK: ["- [ ] New\n"]}
-    ((key, _, _),) = items.update(notes, "sync", None, None)
+    ((key, _, _),) = items.update(notes)
     assert key == "BBBBB"
+
+
+@pytest.mark.usefixtures("notebook")
+@pytest.mark.parametrize("count", [None, 2])
+def test_print_unused_ids_without_changing_notes(monkeypatch, capsys, count):
+    PAGE.parent.mkdir(parents=True)
+    PAGE.write_text("## Old untyped entry\n\nAAAAA was removed.\n")
+    # A line without an ID, such as one the user typed, must not stop the command.
+    (items.PRIORITIES / "next.md").write_text("- [ ] Typed by hand\n")
+    WORK.write_text("- [ ] Old [BBBBB](../priorities/next.md)\n")
+    before = snapshot(Path())
+    letters = iter("AAAAABBBBBCCCCCCCCCCDDDDD")
+    monkeypatch.setattr(items.secrets, "choice", lambda _: next(letters))
+    monkeypatch.setattr(items, "ROOT", Path.cwd())
+    monkeypatch.setattr(
+        "sys.argv", ["items.py", "new-id", *([str(count)] * bool(count))]
+    )
+    items.main()
+    assert capsys.readouterr().out.split() == ["CCCCC", "DDDDD"][: count or 1]
+    after = {p: v for p, v in snapshot(Path()).items() if p.parts[0] != ".cache"}
+    assert after == before
+
+
+def test_items_with_a_new_id_stay_where_they_were_written():
+    later = items.PRIORITIES / "later.md"
+    notes = {
+        items.UNPLANNED: [],
+        later: [
+            "- [ ] Parent [ABC12](../domains/work.md)\n",
+            "    - [ ] Sub-item [DEF34](../domains/work.md)\n",
+            "- [ ] Typed by hand [GHJ56](../domains/work.md)\n",
+        ],
+        WORK: [
+            "- [ ] Parent [ABC12](../priorities/later.md)\n",
+            "    - [ ] Sub-item [DEF34](../priorities/later.md)\n",
+            "- [ ] Typed by hand [GHJ56](../priorities/later.md)\n",
+        ],
+    }
+    before = {path: lines.copy() for path, lines in notes.items()}
+    assert items.update(notes) == []
+    assert notes == before
+    notes[WORK][1] = notes[WORK][1].replace("DEF34", "DEF35")
+    with pytest.raises(ValueError, match="DEF35 missing from priorities/"):
+        items.update(notes)
 
 
 @pytest.mark.parametrize(

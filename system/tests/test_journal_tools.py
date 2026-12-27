@@ -182,7 +182,47 @@ def test_refuses_tracked_checkboxes_in_supplied_text():
     row = "- [x] Book the train. [TR4N7](../../../domains/tickets.md)"
     with pytest.raises(SystemExit, match="without a checkbox"):
         journal_tools.require_text(f"Done.\n\n{row}")
+    for label in ("**Closed**", "**Let go**"):
+        with pytest.raises(SystemExit, match="lists closed items"):
+            journal_tools.require_text(f"Done.\n\n{label}\n\n- One")
     assert journal_tools.require_text("- [ ] A plain checkbox")
+
+
+DONE = "- [x] Book the train. [TR4N7](../../../domains/tickets.md)\n    - Seat 14"
+DROPPED = "- [x] Buy a book. Let go: too long. [B00K5](../../../domains/books.md)"
+
+
+@pytest.mark.parametrize(
+    ("rows", "expected"),
+    [
+        ([], "Text."),
+        ([DONE], f"Text.\n\n**Closed**\n\n{DONE}"),
+        (
+            [DROPPED, DONE],
+            (
+                f"Text.\n\n**Closed**\n\n{DONE}\n\n**Let go**\n\n"
+                "- Buy a book. Let go: too long. [B00K5](../../../domains/books.md)"
+            ),
+        ),
+    ],
+)
+def test_items_let_go_are_listed_apart_without_a_checkbox(rows, expected):
+    text = journal_tools.with_closed("Text.", rows)
+    assert text == expected
+    found = list(journal_tools.closed_rows(text))
+    assert sorted(found) == sorted((row.split("[")[2][:5], True) for row in rows)
+
+
+def test_reopened_lines_are_history_and_other_bullets_are_not_closed_items():
+    link = "[TR4N7](../../../domains/tickets.md)"
+    mark = "**Reopened on [26 December 2026](26.md).** "
+    text = (
+        f"- The user asked about {link}\n\n"
+        f"**Closed**\n\n- {mark}Book it. {link}\n    - See {link}\n\n"
+        f"**Let go**\n\n- {mark}Skip it. Let go: no time. {link}\n\n"
+        f"Afterwards.\n\n- See {link}\n"
+    )
+    assert list(journal_tools.closed_rows(text)) == [("TR4N7", False)] * 2
 
 
 @pytest.fixture
@@ -282,7 +322,7 @@ def test_folder_with_remaining_files_is_refused(textbooks):
         ("domains/db exam.md", [1, 3], "Text.", "still there"),
         ("domains/db exam.md", [5, 99], "Text.", "line range"),
         ("domains/db exam.md", [4, 4], "Text.", "empty"),
-        ("domains/missing.md", None, "Text.", "No public file"),
+        ("domains/missing.md", None, "Text.", "No file or folder"),
         ("domains", None, "Text.", "still there"),
         ("domains", [1, 2], "Text.", "naming a folder"),
         ("backstage/draft.md", None, "Text.", "backstage"),

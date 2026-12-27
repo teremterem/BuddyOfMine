@@ -14,10 +14,9 @@ import pytest
 scripts = Path(__file__).resolve().parents[1] / "scripts"
 with patch.object(sys, "path", [str(scripts), *sys.path]):
     import checkpoint_merge
-    import items
     import turn
 
-    record = runpy.run_path(str(scripts / "review-item.py"))["record"]
+    review_links = runpy.run_path(str(scripts / "review-item.py"))["review_links"]
 
 
 class TestWorkflow:
@@ -44,33 +43,38 @@ class TestWorkflow:
             assert "system/docs/structure.md" in args
             assert "system/docs/item-workflow.md" in args
 
-    def test_review_reuses_id_and_extends_both_copies(self):
-        note = items.DOMAINS / "project.md"
-        note.parent.mkdir()
-        items.PRIORITIES.mkdir()
-        note.write_text("# Project\n")
-        args = Namespace(
-            note=note, heading="# Project", after=None, description="Review tests."
-        )
+    def test_review_links_name_one_commit_in_the_standing_pr(self, monkeypatch):
         url = "https://github.com/example/project/pull/1"
-        first, second = "a" * 40, "b" * 40
-        pr = {"number": 1, "url": url}
-        overview = f"[PR #1]({url})"
-        record(args, pr, [first])
-        (key,) = items.validate(items.read_notes())
-        for path in (note, items.UNPLANNED):
-            assert overview in path.read_text()
+        first, second, unpublished = "a" * 40, "b" * 40, "c" * 40
 
-        for _ in range(2):
-            record(args, pr, [first, second])
-        assert list(items.validate(items.read_notes())) == [key]
-        for path in (note, items.UNPLANNED):
-            text = path.read_text()
-            assert text.count("Review tests.") == 1
-            assert text.count(overview) == 1
-            for sha in (first, second):
-                link = f"[commit {sha[:7]}]({url}/commits/{sha})"
-                assert text.count(link) == 1
+        def output(*args):
+            if args[0] == "git":
+                return args[-1][0] * 40
+            assert "repos/example/project/pulls/1/commits" in args
+            return f"{first}\n{second}"
+
+        standing = MagicMock(return_value=[{"number": 1, "url": url}])
+        monkeypatch.setitem(review_links.__globals__, "output", output)
+        monkeypatch.setitem(review_links.__globals__, "standing", standing)
+        assert review_links("a" * 7) == (
+            f"[PR #1]({url}), [commit aaaaaaa]({url}/commits/{first})"
+        )
+        with pytest.raises(SystemExit, match="ccccccc is not in the standing PR"):
+            review_links(unpublished)
+        with pytest.raises(SystemExit, match="7 to 40"):
+            review_links("HEAD")
+        standing.return_value = []
+        with pytest.raises(SystemExit, match="one standing PR"):
+            review_links(first)
+
+    def test_review_item_script_refuses_a_second_commit(self, monkeypatch, capsys):
+        script = str(scripts / "review-item.py")
+        monkeypatch.syspath_prepend(scripts)
+        monkeypatch.setattr("sys.argv", [script, "a" * 40, "b" * 40])
+        with pytest.raises(SystemExit) as stopped:
+            runpy.run_path(script, run_name="__main__")
+        assert stopped.value.code == 2
+        assert "unrecognized arguments" in capsys.readouterr().err
 
     def test_commit_message_keeps_the_model_identity_unchanged(self):
         assert (

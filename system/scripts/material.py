@@ -1,7 +1,7 @@
-"""Place named material and repair relative links in public Markdown.
+"""Place named material and repair relative links outside backstage.
 
 Archive, consume and reference actions choose different destinations. Plan link
-changes before moving the source and check the resulting public tree afterwards.
+changes before moving the source and check the resulting tree afterwards.
 """
 
 import argparse
@@ -17,7 +17,7 @@ from parallel import report_status
 
 
 def public_notes():
-    """Yield public Markdown paths eligible for automatic link repair.
+    """Yield Markdown paths outside backstage eligible for automatic link repair.
 
     Prune private, hidden and reference directories during traversal and skip symlinks
     so a move cannot redirect edits through an alias.
@@ -135,9 +135,9 @@ def safe(path):
 
 
 def place(action, source, folder):
-    """Move the selected source, repair affected notes and validate public links.
+    """Move the selected source, repair affected notes and validate links.
 
-    Leave dated private inputs and public references in place when consuming them.
+    Leave dated private inputs and existing references in place when consuming them.
     Reject collisions and overlapping moves. On handled failures restore saved notes
     in reverse order and move the source back.
     """
@@ -154,7 +154,7 @@ def place(action, source, folder):
             or "references" not in safe(folder).parts
             or folder.parts[0] == "backstage"
         ):
-            raise ValueError("Choose the intended public references folder.")
+            raise ValueError("Choose the intended references folder outside backstage.")
         target = folder / source.name
     elif action == "consume":
         if (not private and "references" in source.parts) or (

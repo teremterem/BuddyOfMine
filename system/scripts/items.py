@@ -1,8 +1,9 @@
 """Maintain reciprocal item links between priority lists and domain notes.
 
-Check validates the current index. Sync, move and reopen reconcile in-memory rows
-before saving. Checked items wait in their list until turn.py records them in the
-journal. Set-aside moves the contents of the Eisenhower folder into a dated
+Check validates the current index. Sync reconciles in-memory rows before saving. AI
+or the user moves and reopens items by hand, and sync repairs the links afterwards.
+New-id prints unused IDs for items that AI writes straight into a chosen list. Checked
+items wait in their list until turn.py records them in the journal. Set-aside moves the contents of the Eisenhower folder into a dated
 folder while retaining item IDs and creates fresh planning lists.
 """
 
@@ -10,19 +11,20 @@ import argparse
 import os
 import re
 import secrets
-import sqlite3
 import sys
 import tempfile
 from collections import defaultdict
-from contextlib import closing, contextmanager
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
 
 if __package__:
+    from . import locks
     from .notebook import notebook_time, pages, parse, unfenced_lines
 else:
+    import locks
     from notebook import notebook_time, pages, parse, unfenced_lines
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -76,11 +78,22 @@ def ensure_intro(path, lines):
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 BOX_PREFIX = r"^([ \t]*- \[)([ xX])(\] )"
 BOX = re.compile(BOX_PREFIX + r"(?=.*\S)")
-ITEM_ROW = re.compile(
-    BOX_PREFIX
-    + r".*(?<![!\\])(?P<link>\[(?P<key>["
+FINAL_LINK = (
+    r".*(?<![!\\])(?P<link>\[(?P<key>[" + ALPHABET + r"]{5})\]\([^\s)]+\))[ \t]*\Z"
+)
+ITEM_ROW = re.compile(BOX_PREFIX + FINAL_LINK)
+# The journal lists closed items under these labels. Only completed ones have a box.
+CLOSED = "**Closed**"
+LET_GO = "**Let go**"
+CLOSED_ROW = re.compile(
+    r"^- (?P<box>\[[xX]\] )?(?P<reopened>\*\*Reopened on )?" + FINAL_LINK
+)
+# Match inline code first, so sample links inside it are left alone. A link to another
+# site is deliberate, such as one to an old version of a list.
+ID_LINK = re.compile(
+    r"(?P<code>`+).*?(?P=code)|(?<![!\\])\[(?P<key>["
     + ALPHABET
-    + r"]{5})\]\([^\s)]+\))[ \t]*\Z"
+    + r"]{5})\]\((?!\w+:)[^\s)]+\)"
 )
 LINK = re.compile(r"(\]\()(<[^>]+>|[^\s)]+)")
 
@@ -190,20 +203,32 @@ def entries(notes):
 
 
 def closed_rows(text):
-    """Yield the ID and line of each checked item in a journal entry."""
+    """Yield the ID of each item a journal entry closed and whether it still counts.
+
+    A line marked as reopened is history. Without a checkbox, a line only counts below
+    one of the two labels, because any other bullet may end with a link to an item.
+    """
+    listed = False
     for _, line in unfenced_lines(text.splitlines()):
-        match = ITEM_ROW.match(line)
-        if match and match[2] != " ":
-            yield match["key"], line
+        if line.strip() in (CLOSED, LET_GO):
+            listed = True
+        elif line.strip() and not line.startswith(("- ", " ", "\t")):
+            listed = False
+        elif (match := CLOSED_ROW.match(line)) and (listed or match["box"]):
+            yield match["key"], not match["reopened"]
 
 
 def read_closures():
-    """Map each item closed in the journal to its latest day and checked line there."""
+    """Map each item closed in the journal to the latest page that closed it.
+
+    Leave out lines marked as reopened.
+    """
     return {
-        key: (path, line)
+        key: path
         for _, path in pages()
         for _, _, _, text in parse(path.read_text())
-        for key, line in closed_rows(text)
+        for key, current in closed_rows(text)
+        if current
     }
 
 
@@ -242,7 +267,7 @@ def group(records, closed):
         for ref in domains[key]:
             if not ref.checked:
                 raise ValueError(
-                    f"{ref.location()}: {key} is closed; use reopen to reopen it"
+                    f"{ref.location()}: {key} is closed; to reopen it, also add it to a priority list"
                 )
     for key in sorted(indexed.keys() - domains.keys()):
         if not indexed[key].checked:
@@ -255,27 +280,31 @@ def group(records, closed):
 def refresh_links(notes, indexed, domains, closed, moves=None):
     """Repair reciprocal links in place, accounting for planned priority moves.
 
-    Point each domain copy at the list holding the item, or at the journal day that
-    closed it. Repair an invalid priority destination only when the domain choice is
-    unambiguous.
+    Point every ID link in a domain note at the list holding the item, or at the journal
+    day that closed it. That covers mentions in the text as well as domain copies. Repair
+    an invalid priority destination only when the domain choice is unambiguous.
     """
     for key, row in indexed.items():
         choices = {item_link(key, row.path, ref.path) for ref in domains.get(key, ())}
         if row.link not in choices and len(choices) == 1:
             prefix, _, suffix = notes[row.path][row.number].rpartition(row.link)
             notes[row.path][row.number] = prefix + next(iter(choices)) + suffix
-    for key, refs in domains.items():
-        if key in indexed:
-            source = indexed[key].path
-            target = (moves or {}).get(source, source)
-        else:
-            target = closed[key][0]
-        for ref in refs:
-            link = item_link(key, ref.path, target)
-            if ref.link != link:
-                lines = notes[ref.path]
-                prefix, _, suffix = lines[ref.number].rpartition(ref.link)
-                lines[ref.number] = prefix + link + suffix
+    for path, lines in notes.items():
+        if not path.is_relative_to(DOMAINS):
+            continue
+
+        def refresh(match, path=path):
+            """Return the ID link with its current destination, or anything else as is."""
+            key = match["key"]
+            if key in indexed:
+                source = indexed[key].path
+                return item_link(key, path, (moves or {}).get(source, source))
+            if key in closed:
+                return item_link(key, path, closed[key])
+            return match[0]
+
+        for number, line in list(unfenced_lines(lines)):
+            lines[number] = ID_LINK.sub(refresh, line)
 
 
 def link_target(link, source):
@@ -289,12 +318,18 @@ def validate(notes, closed=None):
 
     An open priority entry must point to one of its domain copies. A checked one waits
     for the turn to finish and only needs an existing domain note. All copies must
-    agree on checkbox state. Copies of a closed item link to the journal day.
+    agree on checkbox state. Copies of a closed item link to the journal day. An item
+    in a priority list must not look closed in the journal.
     """
     closed = read_closures() if closed is None else closed
     indexed, domains = group(entries(notes), closed)
     errors = []
     for key, row in indexed.items():
+        if key in closed:
+            errors.append(
+                f"{closed[key]}: {key} is open again in {row.path}; "
+                "mark its line in the journal as reopened"
+            )
         refs = domains.get(key, [])
         if row.checked and not refs:
             target = link_target(row.link, row.path)
@@ -312,7 +347,7 @@ def validate(notes, closed=None):
                     f"{key}: {ref.location()} and {row.location()} have different checkbox states"
                 )
     for key, refs in domains.items():
-        target = indexed[key].path if key in indexed else closed[key][0]
+        target = indexed[key].path if key in indexed else closed[key]
         for ref in refs:
             if ref.link != item_link(key, ref.path, target):
                 errors.append(f"{ref.location()}: {key} must link to {target}")
@@ -364,32 +399,52 @@ def prune_emptied_sections(lines):
         lines.pop()
 
 
+def used_ids(notes):
+    """Collect the IDs of all items in the notes and every ID the journal mentions."""
+    used = {row.key for row in entries(notes)}
+    for _, page in pages():
+        used.update(re.findall(rf"\b[{ALPHABET}]{{5}}\b", page.read_text(), re.ASCII))
+    return used
+
+
+def new_id(used):
+    """Pick a random ID that is not in use and add it to the used ones."""
+    while True:
+        key = "".join(secrets.choice(ALPHABET) for _ in range(5))
+        if key not in used:
+            used.add(key)
+            return key
+
+
 def capture(notes):
     """Assign unused five-character IDs to unlinked domain tasks in memory.
 
-    Append matching rows to Unplanned, keeping their checkbox state. Never reuse an ID
-    that the journal mentions. Return new IDs mapped to their source notes for
-    reporting after validation.
+    Append matching rows to Unplanned, keeping their checkbox state. Indent a row below
+    its parent only if the parent is new too, since any other parent may be in another
+    list. Never reuse an ID that the journal mentions. Return new IDs mapped to their
+    source notes for reporting after validation.
     """
     records = list(entries(notes))
     assigned = {}
-    used = {row.key for row in records}
-    for _, page in pages():
-        used.update(re.findall(rf"\b[{ALPHABET}]{{5}}\b", page.read_text(), re.ASCII))
+    # New items that may contain the next row, outermost first, with where each one ends.
+    parents = []
+    used = used_ids(notes)
     for row in records:
         if row.key or row.path.is_relative_to(PRIORITIES):
             continue
-        while True:
-            key = "".join(secrets.choice(ALPHABET) for _ in range(5))
-            if key not in used:
-                used.add(key)
-                break
+        key = new_id(used)
         assigned[key] = row.path
         lines = notes[row.path]
+        while parents and (row.path != parents[-1][0] or row.number >= parents[-1][1]):
+            parents.pop()
+        indent = "    " * len(parents)
+        parents.append((row.path, block_end(lines, row.number)))
         original = lines[row.number].rstrip()
         lines[row.number] = f"{original} {item_link(key, row.path, UNPLANNED)}\n"
         text = relocate(original.lstrip(), row.path, UNPLANNED)
-        notes[UNPLANNED].append(f"{text} {item_link(key, UNPLANNED, row.path)}\n")
+        notes[UNPLANNED].append(
+            f"{indent}{text} {item_link(key, UNPLANNED, row.path)}\n"
+        )
     return assigned
 
 
@@ -402,112 +457,67 @@ def mark(notes, rows, state):
         )
 
 
-def reopen(notes, key, closed, note):
-    """Uncheck an item, or restore a closed one to Unplanned from the journal.
-
-    Reuse its remaining domain copies. Without one, add it at the end of the given
-    note or the one its journal line links to. The journal keeps the record.
-    """
-    rows = [row for row in entries(notes) if row.key == key]
-    if any(row.path.is_relative_to(PRIORITIES) for row in rows):
-        if not any(row.checked for row in rows):
-            raise ValueError(f"{key} is already open")
-        mark(notes, rows, " ")
-        return
-    if key not in closed:
-        raise ValueError(f"Unknown ID: {key}")
-    page, line = closed[key]
-    link = ITEM_ROW.match(line)["link"]
-    line = BOX.sub(lambda m: m[1] + " " + m[3], line)
-    if rows:
-        mark(notes, rows, " ")
-        homes = [row.path for row in rows]
-        home = link_target(link, page)
-        note = home if home in homes else homes[0]
-    else:
-        note = note or link_target(link, page)
-        if note not in notes or not note.is_relative_to(DOMAINS):
-            raise ValueError(f"{key}: name an existing domain note with --note")
-        text = relocate(line, page, note).rpartition("[")[0]
-        lines = notes[note]
-        if lines:
-            lines[-1] = lines[-1].rstrip("\n") + "\n"
-            if not BOX.match(lines[-1]) and lines[-1].strip():
-                lines.append("\n")
-        lines.append(f"{text}{item_link(key, note, UNPLANNED)}\n")
-        print(f"Restored {key} at the end of {note}")
-    text = relocate(line, page, UNPLANNED).rpartition("[")[0]
-    notes[UNPLANNED].append(f"{text}{item_link(key, UNPLANNED, note)}\n")
-
-
-def update(notes, action, key, destination, closed=None):
-    """Reconcile all item copies in memory and apply an optional move or reopen.
+def update(notes, closed=None):
+    """Reconcile all item copies in memory after edits to the notes.
 
     A check in any copy checks the others. The item then waits in its list until the
-    turn finishes. Only explicit reopening returns a closed ID to Unplanned. Prepend
-    new batches in order, repair links and return new ID, domain and priority triples
-    after validation.
+    turn finishes. Prepend new batches to Unplanned in order, repair links and return
+    new ID, domain and priority triples after validation.
     """
     closed = read_closures() if closed is None else closed
-    # Append moves beyond these boundaries so existing row numbers stay valid
-    # until every source row has been processed.
-    original_lengths = {
-        path: len(lines)
-        for path, lines in notes.items()
-        if path.is_relative_to(PRIORITIES)
-    }
-    if action == "move" and destination not in original_lengths:
-        raise ValueError(
-            "Move destination must be an existing Markdown list under priorities/"
-        )
-    if action == "reopen":
-        reopen(notes, key, closed, destination)
+    # Capture appends new rows here so existing row numbers stay valid until then.
+    lines = notes[UNPLANNED]
+    start = len(lines)
     assigned = capture(notes)
     indexed, domains = group(entries(notes), closed)
-    if action == "move" and key not in indexed:
-        raise ValueError(f"{key} is closed" if key in closed else f"Unknown ID: {key}")
     for ident, row in indexed.items():
         copies = [row, *domains.get(ident, ())]
         if any(entry.checked for entry in copies):
-            if action == "move" and ident == key:
-                raise ValueError(f"{key} is checked; reopen it before moving it")
             mark(notes, copies, "x")
-        elif action == "move" and ident == key and destination != row.path:
-            line = notes[row.path][row.number]
-            notes[row.path][row.number] = ""
-            notes[destination].append(
-                relocate(line.lstrip(), row.path, destination).rstrip("\n") + "\n"
-            )
-    for path, start in original_lengths.items():
-        lines = notes[path]
-        batch = lines[start:]
-        del lines[start:]
-        if path == UNPLANNED and (lines or batch):
-            ensure_intro(path, lines)
-        if batch and path == UNPLANNED:
-            heading = f"## {today()}\n"
-            if heading in lines:
-                pos = lines.index(heading) + 1
-                while pos < len(lines) and not lines[pos].strip():
-                    pos += 1
-                insert_batch(lines, pos, batch)
-            else:
-                prepend_batch(lines, [heading, "\n", *batch])
-        elif batch:
-            prepend_batch(lines, batch)
-        if "" in lines:
-            prune_emptied_sections(lines)
+    batch = lines[start:]
+    del lines[start:]
+    if lines or batch:
+        ensure_intro(UNPLANNED, lines)
+    if batch:
+        heading = f"## {today()}\n"
+        if heading in lines:
+            pos = lines.index(heading) + 1
+            while pos < len(lines) and not lines[pos].strip():
+                pos += 1
+            insert_batch(lines, pos, batch)
+        else:
+            prepend_batch(lines, [heading, "\n", *batch])
     refresh_links(notes, *group(entries(notes), closed), closed)
     final_index = validate(notes, closed)
     return [(key, domain, final_index[key].path) for key, domain in assigned.items()]
+
+
+def depth(line):
+    """Count the characters a line is indented by."""
+    return len(line) - len(line.lstrip())
+
+
+def block_end(lines, start):
+    """Return the position after everything indented below a list item.
+
+    Blank lines belong to the item only if more of its text follows them.
+    """
+    end = start + 1
+    for number in range(end, len(lines)):
+        if lines[number].strip():
+            if depth(lines[number]) <= depth(lines[start]):
+                break
+            end = number + 1
+    return end
 
 
 def close(notes, page, closed, skip=()):
     """Take checked items out of the priority lists and return their journal lines.
 
     Run after a sync. Map each ID to its checked line, with links relative to the
-    journal page and any indented detail below it. Point remaining domain copies at
-    that page. Leave items that skip rejects, given their ID and line.
+    journal page and everything indented below it. Open items nested there stay in the
+    list. Point remaining domain copies at that page. Leave items that skip rejects,
+    given their ID and line.
     """
     indexed, _ = group(entries(notes), closed)
     rows = {}
@@ -515,28 +525,38 @@ def close(notes, page, closed, skip=()):
         lines = notes[row.path]
         if not row.checked or (skip and skip(key, lines[row.number])):
             continue
-        indent = len(lines[row.number]) - len(lines[row.number].lstrip())
-
-        def nested(number, lines=lines, indent=indent):
-            """Tell whether a line belongs under this checkbox."""
-            if number >= len(lines) or not lines[number].strip():
-                return False
-            return len(lines[number]) - len(lines[number].lstrip()) > indent
-
-        end = row.number + 1
-        while nested(end) and not BOX.match(lines[end]):
-            end += 1
-        rows[key] = "".join(
-            relocate(line[indent:], row.path, page) for line in lines[row.number : end]
-        ).rstrip()
-        lines[row.number : end] = [""] * (end - row.number)
-        # Items nested below stay in the list at the level of the closed one.
-        if nested(end):
-            shift = len(lines[end]) - len(lines[end].lstrip()) - indent
-            while nested(end):
-                lines[end] = lines[end][:indent] + lines[end][indent + shift :]
-                end += 1
-        closed[key] = (page, rows[key].splitlines()[0])
+        end = block_end(lines, row.number)
+        indent = depth(lines[row.number])
+        block = lines[row.number + 1 : end]
+        prose = dict(unfenced_lines(block))
+        # Items nested below stay in the list, with their details, at the level of the
+        # closed one. Map each of their lines to the extra indentation to remove.
+        kept = {}
+        for number, line in prose.items():
+            if BOX.match(line) and number not in kept:
+                extra = depth(line) - indent
+                kept |= dict.fromkeys(range(number, block_end(block, number)), extra)
+        # A code block keeps its text, including any sample links.
+        details = [
+            relocate(line[indent:], row.path, page)
+            if number in prose
+            else line[indent:]
+            for number, line in enumerate(block)
+            if number not in kept
+        ]
+        first = relocate(lines[row.number][indent:], row.path, page)
+        rows[key] = "".join([first, *(line or "\n" for line in details)]).rstrip()
+        # Empty strings keep the line numbers of the remaining items valid.
+        lines[row.number : end] = [
+            "",
+            *(
+                (line[:indent] + line[indent + kept[number] :] or "\n")
+                if number in kept
+                else ""
+                for number, line in enumerate(block)
+            ),
+        ]
+        closed[key] = page
     for lines in notes.values():
         if "" in lines:
             prune_emptied_sections(lines)
@@ -745,11 +765,15 @@ def original_text(notes):
 
 @contextmanager
 def locked():
-    """Hold this checkout's item lock, which SQLite releases even after a crash."""
+    """Let one script at a time change the items in this checkout."""
     cache = Path(".cache")
     cache.mkdir(exist_ok=True)
-    with closing(sqlite3.connect(cache / "items.sqlite", timeout=60)) as lock:
-        lock.execute("BEGIN EXCLUSIVE")
+    with locks.locked(
+        cache / "items.sqlite",
+        wait=60,
+        busy="Another script has been changing items in this checkout for a minute. "
+        "Wait for it to finish, then retry.",
+    ):
         yield
 
 
@@ -767,24 +791,15 @@ def report_waiting(notes):
 def main():
     """Run one item operation under an exclusive checkout-local lock.
 
-    Check validates without rewriting notes. Set-aside manages its own file moves.
+    Check and new-id leave the notes unchanged. Set-aside manages its own file moves.
     Other actions save reconciled buffers before printing newly assigned IDs.
     """
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
-    for action in ("check", "sync", "move", "reopen", "set-aside"):
-        sub = actions.add_parser(action)
-        if action in ("move", "reopen"):
-            sub.add_argument("id")
-        if action == "move":
-            sub.add_argument("destination", type=Path)
-        if action == "reopen":
-            sub.add_argument(
-                "--note",
-                dest="destination",
-                type=Path,
-                help="domain note for an item without a copy there",
-            )
+    for action in ("check", "sync", "set-aside"):
+        actions.add_parser(action)
+    ids = actions.add_parser("new-id")
+    ids.add_argument("count", type=int, nargs="?", default=1, help="how many to print")
     args = parser.parse_args()
     os.chdir(ROOT)
     with locked():
@@ -801,16 +816,16 @@ def main():
             print(f"{len(indexed)} item IDs checked.")
             report_waiting(notes)
             return
+        if args.action == "new-id":
+            used = used_ids(notes)
+            for _ in range(args.count):
+                print(new_id(used))
+            return
         if args.action == "set-aside":
             set_aside(notes)
             return
         originals = original_text(notes)
-        assigned = update(
-            notes,
-            args.action,
-            getattr(args, "id", None),
-            getattr(args, "destination", None),
-        )
+        assigned = update(notes)
         save_changes(notes, originals)
         for key, domain, priority in assigned:
             print(f"New item {key} | {domain} | {priority}")
@@ -820,5 +835,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, ValueError, sqlite3.Error) as error:
+    except (OSError, ValueError) as error:
         sys.exit(str(error))

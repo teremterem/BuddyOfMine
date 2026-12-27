@@ -1,15 +1,16 @@
 """Chat worktrees, manual edits and verified publication to remote main."""
 
-import fcntl
 import hashlib
 import json
 import os
 import re
 import subprocess
 import uuid
-from contextlib import chdir, contextmanager
+from contextlib import ExitStack, chdir, contextmanager
 from datetime import datetime
 from pathlib import Path
+
+from locks import locked
 
 
 def run(*args, cwd=None):
@@ -139,21 +140,25 @@ def unsafe():
         return "Unresolved conflicts exist."
 
 
+BUSY = "Another chat has been using the regular checkout for 10 minutes."
+
+
 @contextmanager
 def regular_lock(root):
     """Serialize Buddy's regular checkout checks and pulls across chat processes."""
-    try:
-        lock = (root / ".git" / "buddy-refresh.lock").open("a")
-    except OSError:
-        raise SystemExit(
-            "Cannot open the checkout lock. Ask me to check Git permissions in this chat or defer startup."
-        ) from None
-    with lock:
+    with ExitStack() as stack:
+        # Catch only failures to get the lock, not those of the work done under it.
         try:
-            fcntl.flock(lock, fcntl.LOCK_EX)
+            stack.enter_context(
+                locked(root / ".git" / "buddy-refresh.lock", wait=600, busy=BUSY)
+            )
+        except TimeoutError:
+            raise SystemExit(
+                f"{BUSY} Ask me to check what it is doing in this chat or retry later."
+            ) from None
         except OSError:
             raise SystemExit(
-                "Cannot lock the checkout. Ask me to check Git state in this chat or defer startup."
+                "Cannot lock the checkout. Ask me to check Git permissions in this chat or defer startup."
             ) from None
         yield
 
@@ -162,7 +167,9 @@ def refresh(published=None):
     try:
         with chdir(regular()), regular_lock(Path.cwd()):
             return guarded_pull(published)
-    except OSError, SystemExit:
+    except (OSError, SystemExit) as error:
+        if str(error).startswith(BUSY):
+            return "skipped", BUSY
         return "unverified", "Could not coordinate regular checkout access."
 
 

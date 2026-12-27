@@ -27,3 +27,4 @@
 - [Convert WebVTT captions](system/docs/webvtt.md)
 - [Agent instructions and rituals](AGENTS.md) list the standing rules and which procedure applies to each request.
 - [Scripts guide](system/scripts/README.md) explains how to run the repository helpers and checks.
+- [Script locks](system/docs/script-locks.md) explain how scripts take turns when several chats run, and what to do if one stays busy.

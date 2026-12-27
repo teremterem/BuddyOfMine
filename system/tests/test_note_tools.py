@@ -1,4 +1,4 @@
-"""Check public note handling and WebVTT conversions in isolated directories."""
+"""Check note handling and WebVTT conversions in isolated directories."""
 
 import json
 import os

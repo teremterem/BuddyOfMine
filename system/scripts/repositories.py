@@ -6,7 +6,9 @@ The registry is under `repositories` in the front matter of domains/README.md.
 import os
 import re
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Lock
 
 import yaml
 
@@ -211,51 +213,79 @@ def locate(root, entry):
     return path
 
 
-def checkout(root, name, entry):
+def git_folder(path):
+    """Return the Git directory a checkout shares with its linked worktrees."""
+    result = subprocess.run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        check=False,
+        cwd=path,
+        capture_output=True,
+    )
+    return os.fsdecode(result.stdout).rstrip("\n") or str(path)
+
+
+def checkout(root, name, entry, locks):
+    """Pull one checkout and return whether it worked, with the report to print.
+
+    Checkouts of the same repository take turns, because Git refuses two pulls that
+    update the same references at once.
+    """
     path = locate(root, entry)
-    try:
-        result = subprocess.run(
-            ["git", "pull"],
-            check=False,
-            cwd=path,
-            capture_output=True,
-            text=True,
-            errors="replace",
-            env={**os.environ, "LC_ALL": "C"},
-        )
-    except OSError:
-        print(f"{name}: pull blocked. Check Git access or retry.")
-        pulled = False
-    else:
-        pulled = result.returncode == 0
-        if pulled:
-            print(f"{name}: pull succeeded")
-        else:
-            print(
-                f"{name}: pull FAILED (exit {result.returncode}). Hint: {blocker(result.stderr + result.stdout)}."
+    with locks.setdefault(git_folder(path), Lock()):
+        try:
+            result = subprocess.run(
+                ["git", "pull"],
+                check=False,
+                cwd=path,
+                capture_output=True,
+                text=True,
+                errors="replace",
+                env={**os.environ, "LC_ALL": "C"},
             )
-    print(report_status(path))
-    return pulled
+        except OSError:
+            pulled = False
+            outcome = "pull blocked. Check Git access or retry."
+        else:
+            pulled = result.returncode == 0
+            outcome = (
+                "pull succeeded"
+                if pulled
+                else f"pull FAILED (exit {result.returncode}). "
+                f"Hint: {blocker(result.stderr + result.stdout)}."
+            )
+        return pulled, f"{name}: {outcome}\n{report_status(path)}"
 
 
 def prepare(selected=None, root=Path(".")):
-    """A failed pull does not block other checkouts or Buddy startup."""
+    """Pull the checkouts at the same time and report them in registry order.
+
+    A failed pull does not block other checkouts or Buddy startup.
+    """
     entries = load(root)
     if entries is None:
         return False
-    ok = True
-    for name in entries if selected is None else dict.fromkeys(selected):
+    locks = {}
+
+    def pull(name):
+        """Return the outcome and report for one name without raising."""
         try:
             if name not in entries:
                 raise ValueError("unknown repository. Check the name or registry")
-            if not checkout(root, name, entries[name]):
-                ok = False
+            return checkout(root, name, entries[name], locks)
         except OSError, RuntimeError:
-            print(f"{name}: pull blocked. Check the checkout path or Git permissions.")
-            ok = False
+            reason = "Check the checkout path or Git permissions"
         except ValueError as error:
-            print(f"{name}: pull blocked. {error}.")
-            ok = False
+            reason = error
+        return False, f"{name}: pull blocked. {reason}."
+
+    ok = True
+    with ThreadPoolExecutor() as pool:
+        # Results come back in this order, whichever pull finishes first.
+        for pulled, report in pool.map(
+            pull, entries if selected is None else dict.fromkeys(selected)
+        ):
+            print(report, flush=True)
+            ok = ok and pulled
     return ok
 
 

@@ -18,6 +18,18 @@ uv sync --locked
 
 If Git reports “Repository not found” for a private remote, verify the remote URL and account. A checkout-local `core.sshCommand` can select the correct SSH key. Test read access with `git ls-remote origin HEAD`.
 
+## GitHub CLI
+
+Some of Buddy’s scripts call the [GitHub CLI](https://cli.github.com/) (`gh`) directly, so Buddy currently depends on it and on a notebook hosted on GitHub. These jobs need it:
+
+- Inspecting, merging and completing a checkpoint, including opening the next standing PR.
+- Collecting the feedback on the standing PR.
+- Preparing the links for a review item after a change to Buddy itself.
+
+Starting and finishing an ordinary turn uses Git without the GitHub CLI.
+
+Install it with your platform’s package manager. Check the sign-in with `gh auth status`. If you aren’t signed in, run `gh auth login` yourself. The account needs access to your notebook’s private repository. The [scripts guide](../scripts/README.md) describes the commands that use it.
+
 ## Git hook
 
 Startup sets `core.hooksPath` to `.githooks` when unset. To diagnose a conflict, run `git config --get core.hooksPath`. Preserve any conflicting custom setting and ask before replacing it. If the tracked `.githooks/pre-commit` lacks execute permission, run `chmod +x .githooks/pre-commit`.
