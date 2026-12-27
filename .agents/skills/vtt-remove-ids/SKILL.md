@@ -15,4 +15,4 @@ uv run python system/scripts/vtt_remove_ids.py "meeting.vtt" "meeting-clean.vtt"
 
 Check that only identifier lines immediately above recognized cue timings disappeared. Preserve settings, voice tags, line endings and cues without IDs. An unchanged file is valid if there were no IDs. Report conversion failures without rewriting the source.
 
-For speech without timestamps, use `$vtt-transcript` directly on the original.
+For speech without timestamps, use the `vtt-transcript` skill directly on the original.
