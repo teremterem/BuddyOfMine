@@ -9,7 +9,7 @@ BuddyOfMine is a Markdown repository for Obsidian and GitHub. Work directly on `
 ```text
 README.md                       home and domain navigation
 AGENTS.md                       assistant instructions
-archive/YYYY/MM/DD/             archived public material by date
+archive/YYYY/MM/DD/             archived material by date, except backstage drafts
 priorities/                     priority lists, organized as the user chooses
   eisenhower/UNPLANNED.md       exists while items await prioritization
   eisenhower/do-today.md
@@ -26,6 +26,7 @@ system/docs/                    setup and repository guides
   glossary.md                   shared vocabulary
   item-workflow.md              tracking and prioritizing items
   journal.md                    what the journal records and how to search it
+  script-locks.md               how scripts take turns when several chats run
   structure.md                  this guide
 system/tests/                   automated tests
 system/rituals/                 procedures loaded for the relevant operation
@@ -59,7 +60,7 @@ Links open the whole note. When referring to a section, name its exact heading i
 
 ## Journal and archives
 
-Except for a routine, clean [activation](../rituals/activate.md), record every user turn in `journal/YYYY/MM/DD.md`, with an actual ISO timestamp in the notebook time zone and an entry type in each heading. [How does the journal work?](journal.md) explains the types, and the [scripts guide](../scripts/README.md) has the search options. [Deleted public material](../rituals/record-deleted-material.md) gets an entry linking to its last version. Timestamps use [the glossary’s recording-time convention](glossary.md), without per-entry labels. Keep known timestamps ascending. Only dates containing both timed and untimed entries need separate grouping headings; missing times remain unknown.
+Except for a routine, clean [activation](../rituals/activate.md), record every user turn in `journal/YYYY/MM/DD.md`, with an actual ISO timestamp in the notebook time zone and an entry type in each heading. [How does the journal work?](journal.md) explains the types, and the [scripts guide](../scripts/README.md) has the search options. [Material deleted outside backstage](../rituals/record-deleted-material.md) gets an entry linking to its last version. Timestamps use [the glossary’s recording-time convention](glossary.md), without per-entry labels. Keep known timestamps ascending. Only dates containing both timed and untimed entries need separate grouping headings; missing times remain unknown.
 
 Reference archives retain their original research date and are not freshly verified just because they move. Archiving does not imply completion. Git retains earlier versions of changed or deleted notes.
 
@@ -75,8 +76,8 @@ Invoked PR-comment resolution permits reading only the backstage file directly c
 
 See [AGENTS.md — Rituals](../../AGENTS.md) for the procedure that matches each operation.
 
-The public link checker rejects relative links from active maintained documents into the root archive. It permits archive links in the journal and the archive itself.
+The link checker rejects relative links from active maintained documents into the root archive. It permits archive links in the journal and the archive itself.
 
-Run `uv run python system/scripts/check-links.py` and public whitespace checks as required by the rituals. The versioned pre-commit hook additionally validates staged public notes and staged whitespace on every ordinary commit in a configured clone. It excludes backstage without reading its contents. See [Install or repair Buddy’s environment](installation-guide.md) for hook setup. The hook uses Git and uv with a Python interpreter compatible with [pyproject.toml](../../pyproject.toml). Manual validation instructions remain in force.
+Run `uv run python system/scripts/check-links.py` and whitespace checks as required by the rituals. The versioned pre-commit hook additionally validates staged notes and staged whitespace on every ordinary commit in a configured clone. It excludes backstage without reading its contents. See [Install or repair Buddy’s environment](installation-guide.md) for hook setup. The hook uses Git and uv with a Python interpreter compatible with [pyproject.toml](../../pyproject.toml). Manual validation instructions remain in force.
 
 A push or checkpoint does not establish user review. When a comparison of manual edits is requested, use scoped Git history and record relevant findings beside the subject or in the journal; a separate manual-change baseline is unnecessary. Unknown authorship remains unknown.

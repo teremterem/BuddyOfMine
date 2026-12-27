@@ -38,7 +38,7 @@ def commit_turn(message):
     """Commit like the real helper, without its subprocesses and hook."""
     notes = items.read_notes()
     originals = items.original_text(notes)
-    items.update(notes, "sync", None, None)
+    items.update(notes)
     items.save_changes(notes, originals)
     git("add", "--all")
     git("commit", "--quiet", "-m", message)
@@ -210,6 +210,34 @@ class TestFinish:
         assert text.count("New and done") == 1
         assert len(items.validate(items.read_notes())) == 2
         assert parallel.tip() == turn.head()
+
+    def test_windows_line_endings_do_not_stop_the_finish(self):
+        TODAY.write_bytes(TODAY.read_bytes().replace(b"\n", b"\r\n"))
+        git("add", "--all")
+        git("commit", "--quiet", "-m", "crlf")
+        git("push", "--quiet", "origin", "HEAD:refs/heads/main")
+        check(TODAY, "AAAA1")
+        TODAY.write_bytes(TODAY.read_bytes().replace(b"\n", b"\r\n"))
+        assert b"\r\n" in TODAY.read_bytes()
+        self.finish("Request.")
+        ((_, text),) = self.entries()
+        assert "- [x] Item AAAA1" in text
+        assert "AAAA1" not in TODAY.read_text()
+        assert b"\r" not in TODAY.read_bytes()
+
+    def test_an_edit_made_during_the_finish_still_stops_it(self):
+        base = turn.head()
+        check(TODAY, "AAAA1")
+        with (
+            patch.object(turn, "write_items", side_effect=SystemExit("Interrupted")),
+            pytest.raises(SystemExit, match="Interrupted"),
+        ):
+            self.finish("Request.")
+        edited = TODAY.read_bytes().replace(b"\n", b"\r\n") + b"Mine\r\n"
+        TODAY.write_bytes(edited)
+        with pytest.raises(SystemExit, match="changed since the finish was prepared"):
+            turn.resume(Namespace(head=base))
+        assert TODAY.read_bytes() == edited
 
     def test_items_checked_by_hand_wait_for_the_chat_describing_them(self, capsys):
         check(TODAY, "AAAA1")

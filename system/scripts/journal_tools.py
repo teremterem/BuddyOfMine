@@ -18,7 +18,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 import parallel
-from items import BOX, ITEM_ROW, LINK, ROOT, closed_rows, entries
+from items import BOX, CLOSED, ITEM_ROW, LET_GO, LINK, ROOT, closed_rows, entries
 from material import safe
 from notebook import (
     DELETED,
@@ -39,7 +39,7 @@ def require_text(text):
     """Return supplied entry text, refusing anything that would break the format.
 
     Level 1 and 2 headings belong to the day and to entries. A checkbox with an item ID
-    would read as a closed item, and only the scripts record those.
+    or a list of closed items would read as closing them, and only the scripts record that.
     """
     text = text.strip()
     if not text:
@@ -49,6 +49,8 @@ def require_text(text):
             raise SystemExit("Use level 3 headings or lower inside a journal entry.")
         if BOX.match(line) and ITEM_ROW.match(line):
             raise SystemExit("Mention items without a checkbox in a journal entry.")
+        if line.strip() in (CLOSED, LET_GO):
+            raise SystemExit("The finish lists closed items. Leave out that label.")
     return text
 
 
@@ -105,7 +107,7 @@ def describe_manual(commit, text):
 
 
 def committed_lines(revision, path):
-    """Read a regular public file at a revision, or return None if it has none there."""
+    """Read a regular file at a revision, or return None if it has none there."""
     mode = parallel.git("ls-tree", revision, "--", str(path)).split(" ", 1)[0]
     if mode not in ("100644", "100755"):
         return None
@@ -149,7 +151,7 @@ def describe_deletion(source, span, commit, text):
             raise SystemExit("Files are still there. Name only what was deleted.")
         before = after = []
     elif before is None:
-        raise SystemExit("No public file or folder at this path in the last version.")
+        raise SystemExit("No file or folder at this path in the last version.")
     elif deleted_in:
         after = committed_lines(deleted_in, source) or []
     else:
@@ -245,8 +247,22 @@ def handled_elsewhere(drafts):
 
 
 def with_closed(text, rows):
-    """Add the checked lines of closed items below an entry's text."""
-    return "\n\n".join([text, "**Closed**", "\n".join(rows)]) if rows else text
+    """Add the lines of closed items below an entry's text.
+
+    Items the user let go get their own list without checkboxes, because a checked box
+    says that something was done.
+    """
+    done, dropped = [], []
+    for row in rows:
+        if re.search(r"\bLet go: ", row.splitlines()[0]):
+            dropped.append(re.sub(r"^- \[[xX]\] ", "- ", row))
+        else:
+            done.append(row)
+    parts = [text]
+    for label, group in ((CLOSED, done), (LET_GO, dropped)):
+        if group:
+            parts += [label, "\n".join(group)]
+    return "\n\n".join(parts)
 
 
 def ready():
@@ -309,7 +325,8 @@ def search(args):
     """Print matching entries oldest first, with their locations and a total.
 
     Every filter must match. Several types match any one of them. With both an ID and
-    the closed filter, that ID must be the item the entry closed.
+    the closed filter, that ID must be an item the entry closed, even if it was
+    reopened later.
     """
     count = 0
     for day, path in pages():

@@ -431,11 +431,12 @@ class TestChats:
 
         def check_lock(*args, **kwargs):
             if args[0] == "pull":
+                lock = self.root / ".git" / "buddy-refresh.lock"
                 with (
-                    (self.root / ".git" / "buddy-refresh.lock").open("a") as lock,
-                    pytest.raises(BlockingIOError),
+                    pytest.raises(TimeoutError, match="taken"),
+                    p.locked(lock, wait=0, busy="taken"),
                 ):
-                    p.fcntl.flock(lock, p.fcntl.LOCK_EX | p.fcntl.LOCK_NB)
+                    pass
                 pulls.append(args)
             return run(*args, **kwargs)
 
@@ -443,6 +444,16 @@ class TestChats:
             self.open("reader")
             p.end()
         assert len(pulls) == 2
+
+    def test_a_busy_checkout_stops_start_and_only_skips_the_final_refresh(self):
+        def give_up(path, *, wait, busy):
+            raise TimeoutError(busy)
+
+        with patch.object(p, "locked", give_up):
+            with pytest.raises(SystemExit, match="for 10 minutes. Ask me"):
+                self.open("reader")
+            os.chdir(self.root)
+            assert p.refresh() == ("skipped", p.BUSY)
 
     def test_buddy_pull_and_status_precede_connected_startup(self):
         operations = []

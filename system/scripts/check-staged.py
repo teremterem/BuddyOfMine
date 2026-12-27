@@ -1,14 +1,14 @@
-"""Check Markdown links in the public files staged for the next commit.
+"""Check Markdown links in the files staged outside backstage for the next commit.
 
 The pre-commit hook runs this helper so validation uses the Git index (the
 content actually being committed), not working-tree edits that may be unstaged.
-It copies staged regular public files into a temporary directory and runs the
+It copies staged regular files into a temporary directory and runs the
 staged system/scripts/check-links.py there. The snapshot includes unchanged tracked
 files so relative links can be checked against their staged destinations.
-Staged .gitkeep files preserve public directories without copying the markers.
+Staged .gitkeep files preserve directories without copying the markers.
 
 Backstage and hidden paths are excluded before their contents are read; symlinks
-and submodules are not followed. An unmerged public path, a missing staged link
+and submodules are not followed. An unmerged path, a missing staged link
 checker, or link-check failure returns a nonzero exit status and blocks the
 commit. Temporary files are cleaned up on exit; the index and working tree are
 not modified. Run from the repository root with uv and Git available.
@@ -52,7 +52,7 @@ def copy_blob(batch, object_id, target, relative):
 
 
 def main():
-    """Build a temporary public index snapshot and return its checker status.
+    """Build a temporary index snapshot and return its checker status.
 
     Read stage-zero regular files through one Git batch process. Abort on conflicts,
     batch failure or a missing checker. The temporary directory owns all copied files
@@ -71,7 +71,7 @@ def main():
             ":(exclude,glob)**/.*/**",
         ]
     ).split(b"\0")
-    with tempfile.TemporaryDirectory(prefix="buddy-public-index-") as folder:
+    with tempfile.TemporaryDirectory(prefix="buddy-index-") as folder:
         snapshot = Path(folder)
         # Request only eligible index blobs. Read each size-framed response
         # before sending another request so neither pipe can fill up.
@@ -94,7 +94,7 @@ def main():
                 if relative.name.startswith(".") and relative.name != ".gitkeep":
                     continue
                 if stage != b"0":
-                    print(f"Unmerged public path: {relative}", file=sys.stderr)
+                    print(f"Unmerged path: {relative}", file=sys.stderr)
                     return 1
                 if mode not in (b"100644", b"100755"):
                     continue  # Do not follow symlinks or submodules.
@@ -107,7 +107,7 @@ def main():
             return 1
         checker = snapshot / "system/scripts/check-links.py"
         if not checker.is_file():
-            print("The staged public link checker is missing.", file=sys.stderr)
+            print("The staged link checker is missing.", file=sys.stderr)
             return 1
         return subprocess.call([sys.executable, str(checker)])
 

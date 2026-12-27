@@ -1,6 +1,5 @@
 """Prepare clone-local Git and Node tools from the current checkout."""
 
-import fcntl
 import hashlib
 import json
 import os
@@ -8,6 +7,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+from locks import locked
 
 
 def configure_hook():
@@ -93,8 +94,11 @@ def prepare(*, hook=True):
         ).rstrip("\n")
         root = Path(common) / "buddy" / "tools"
         root.mkdir(parents=True, exist_ok=True)
-        with (root / "setup.lock").open("a") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
+        with locked(
+            root / "setup.lock",
+            wait=600,
+            busy="another chat has been installing the tools for 10 minutes",
+        ):
             if hook:
                 configure_hook()
             return install(root)

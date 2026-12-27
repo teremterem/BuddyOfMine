@@ -2,6 +2,7 @@ import re
 import subprocess
 import sys
 import textwrap
+import threading
 from pathlib import Path
 from unittest.mock import patch
 
@@ -168,6 +169,56 @@ class TestRegisteredCheckouts:
         assert self.git(self.clone, "rev-parse", "HEAD") == self.git(
             self.source, "rev-parse", "HEAD"
         )
+
+    def test_pulls_run_at_the_same_time_and_report_in_registry_order(self):
+        self.git(self.root, "clone", str(self.source), str(self.root / "other"))
+        self.register("- path: clone\n- path: gone\n- path: other\n")
+        run = subprocess.run
+        # Neither pull can go on until both have started.
+        started = threading.Barrier(2, timeout=30)
+        second_done = threading.Event()
+
+        def meet(args, **kwargs):
+            if args != ["git", "pull"]:
+                return run(args, **kwargs)
+            started.wait()
+            if kwargs["cwd"].name == "clone":
+                assert second_done.wait(30)
+            result = run(args, **kwargs)
+            if kwargs["cwd"].name == "other":
+                second_done.set()
+            return result
+
+        with patch("subprocess.run", side_effect=meet):
+            assert not prepare(root=self.root)
+        report = self.capsys.readouterr().out
+        assert re.findall(r"^(\w+): pull (\w+)", report, re.MULTILINE) == [
+            ("clone", "succeeded"),
+            ("gone", "blocked"),
+            ("other", "succeeded"),
+        ]
+        assert report.count("changes: clean") == 2
+
+    def test_checkouts_of_one_repository_take_turns(self):
+        self.git(self.clone, "worktree", "add", "-b", "side", str(self.root / "side"))
+        self.git(self.clone, "branch", "--set-upstream-to=origin/main", "side")
+        self.register("- path: clone\n- path: side\n")
+        self.commit(self.source)
+        run = subprocess.run
+        busy = threading.Lock()
+
+        def alone(args, **kwargs):
+            if args != ["git", "pull"]:
+                return run(args, **kwargs)
+            assert busy.acquire(blocking=False)
+            try:
+                return run(args, **kwargs)
+            finally:
+                busy.release()
+
+        with patch("subprocess.run", side_effect=alone):
+            assert prepare(root=self.root)
+        assert self.capsys.readouterr().out.count("pull succeeded") == 2
 
     def test_pull_uses_current_branch_and_keeps_nonoverlapping_edits(self):
         self.override()

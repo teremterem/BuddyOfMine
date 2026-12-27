@@ -14,9 +14,9 @@ Checkpoint, feedback and implementation review helpers derive the repository fro
 uv run python system/scripts/check-links.py
 ```
 
-Takes no arguments or options. Checks local Markdown links against the current files on disk, including new public notes. Use file-relative paths, include the extension for a note and end folder links with a slash. The same command runs the item checker to verify that each priority link reaches a domain note containing its ID and each domain backlink reaches the list holding that ID. The checker reports the source path and problem for each finding, then prints counts. A nonzero exit indicates failure.
+Takes no arguments or options. Checks local Markdown links against the current files on disk, including new notes outside backstage. Use file-relative paths, include the extension for a note and end folder links with a slash. The same command runs the item checker to verify that each priority link reaches a domain note containing its ID and each domain backlink reaches the list holding that ID. The checker reports the source path and problem for each finding, then prints counts. A nonzero exit indicates failure.
 
-Active public notes linking into the root archive fail validation. Journal entries, manual-change summaries and archive sources may link there. Checks include missing targets, paths outside the repository, hidden destinations, wikilinks and section fragments. Code examples and external URLs are skipped. The checker skips links originating in external reference notes and skips backstage targets without opening them. Hidden directories and symlinked directories are excluded from traversal.
+Active notes linking into the root archive fail validation. Journal entries, manual-change summaries and archive sources may link there. Checks include missing targets, paths outside the repository, hidden destinations, wikilinks and section fragments. Code examples and external URLs are skipped. The checker skips links originating in external reference notes and skips backstage targets without opening them. Hidden directories and symlinked directories are excluded from traversal.
 
 ## check-staged.py
 
@@ -26,22 +26,23 @@ uv run python system/scripts/check-staged.py
 
 Takes no arguments or options. Run after staging to check the snapshot Git will commit. This includes unchanged tracked files so links have their targets. An unstaged correction becomes visible to this check once staged.
 
-The script copies regular public files from the Git staging area into a temporary directory and runs the staged link checker, which includes the staged item check. A staged `.gitkeep` preserves its public directory without copying the marker. The script excludes hidden and backstage paths, symlinks and submodules. An unmerged public entry, missing checker or failed check produces a nonzero exit. The temporary snapshot is cleaned up. The repository pre-commit hook runs this script and then checks staged whitespace separately.
+The script copies regular files outside backstage from the Git staging area into a temporary directory and runs the staged link checker, which includes the staged item check. A staged `.gitkeep` preserves its directory without copying the marker. The script excludes hidden and backstage paths, symlinks and submodules. An unmerged entry, missing checker or failed check produces a nonzero exit. The temporary snapshot is cleaned up. The repository pre-commit hook runs this script and then checks staged whitespace separately.
 
 ## items.py
 
-Use the five-character label of the final link on an item checkbox, such as `TR4N7`. In the examples below, replace `ID` with the ID of the item you intend to change. The script uses this checkout’s item lists and domain notes. Use `-h` or `--help` after the script name or any subcommand. The five subcommands have no additional flags.
+Use the five-character label of the final link on an item checkbox, such as `TR4N7`. The script uses this checkout’s item lists and domain notes. Use `-h` or `--help` after the script name or any subcommand. Only `new-id` takes an argument.
 
 | Command | When to use it |
 | --- | --- |
-| `uv run python system/scripts/items.py check` | Validate IDs, reciprocal link destinations, ID uniqueness across priority lists, domain coverage, checkbox agreement and the title and explanation of Unplanned when present. Prints the number of IDs on success and lists checked items waiting for the turn to finish. Leaves notes unchanged. |
-| `uv run python system/scripts/items.py sync` | After editing domain checkboxes, assign missing IDs, add them to the priority lists and refresh links in both directions. New open items go to `priorities/eisenhower/UNPLANNED.md`. Checking an item in a priority list or a domain note checks its other copies. It waits in its list until `turn.py finish` closes it. |
-| `uv run python system/scripts/items.py move ID priorities/eisenhower/do-today.md` | Move an open item to the top of the named open list. Supply a repository-relative Markdown list under `priorities/`. Use an existing list or the optional `priorities/eisenhower/UNPLANNED.md`. |
-| `uv run python system/scripts/items.py reopen ID` | Return a closed item to Unplanned under its ID, using its latest checked line in the journal. Unchecks its domain copies or adds one at the end of the note the line links to. Use `--note domains/NOTE.md` if that note is gone. An item still waiting for the finish is unchecked where it is. |
+| `uv run python system/scripts/items.py check` | Validate IDs, reciprocal link destinations, ID uniqueness across priority lists, domain coverage, checkbox agreement, items that are open but still look closed in the journal, and the title and explanation of Unplanned when present. Prints the number of IDs on success and lists checked items waiting for the turn to finish. Leaves notes unchanged. |
+| `uv run python system/scripts/items.py sync` | After editing domain checkboxes, assign missing IDs, add them to the priority lists and refresh links in both directions. ID links in the text of domain notes follow their item too. New open items go to `priorities/eisenhower/UNPLANNED.md`. New sub-items stay indented below their parent there if the parent is new too. Checking an item in a priority list or a domain note checks its other copies. It waits in its list until `turn.py finish` closes it. |
+| `uv run python system/scripts/items.py new-id [COUNT]` | Print one or more unused IDs for items whose place in a priority list is already known. It skips every ID in the notes and the journal, and leaves notes unchanged. Write the ID in the list and in the domain note, then run sync. |
 
-The checker skips fenced code blocks and reports all checkbox rows missing a valid final ID link with their file and line number. If a priority row has lost its ID, find its existing domain checkbox and restore the matching link. Sync assigns new IDs in the domain note, where it can identify the destination for the priority entry.
+The checker skips fenced code blocks and reports all checkbox rows missing a valid final ID link with their file and line number. If a priority row has lost its ID, find its existing domain checkbox and restore the matching link. If it never had one, give it an ID from `new-id` and add a matching checkbox to a domain note. Sync only assigns IDs to checkboxes in domain notes.
 
-Sync, move and reopen also reconcile pending checkbox changes, create Unplanned as needed with its introduction, group additions under today’s date, and remove the list when its last item leaves. Run `uv run python system/scripts/items.py set-aside` for the [Set aside ritual](../rituals/set-aside.md). It moves everything in `priorities/eisenhower/`, including Unplanned, directly into a dated folder under `priorities/set-aside/`, then creates a new `eisenhower/` with four empty lists. It does not create an empty Unplanned list. That file comes back by itself when a new item has no list yet. Everything else in `priorities/` stays in place. Files under a `references/` folder move without edits. Review the resulting notes before committing. See the [item workflow](../docs/item-workflow.md) for the priority list conventions.
+No command moves or reopens an item. Edit the lists by hand as described in the [item workflow](../docs/item-workflow.md), then run sync to repair the links and catch a lost or duplicated item.
+
+Sync also reconciles pending checkbox changes, creates Unplanned as needed with its introduction, groups additions under today’s date, and removes the list when its last item leaves. Run `uv run python system/scripts/items.py set-aside` for the [Set aside ritual](../rituals/set-aside.md). It moves everything in `priorities/eisenhower/`, including Unplanned, directly into a dated folder under `priorities/set-aside/`, then creates a new `eisenhower/` with four empty lists. It does not create an empty Unplanned list. That file comes back by itself when a new item has no list yet. Everything else in `priorities/` stays in place. Files under a `references/` folder move without edits. Review the resulting notes before committing. See the [item workflow](../docs/item-workflow.md) for the priority list conventions.
 
 ## turn.py
 
@@ -49,7 +50,7 @@ Start from the regular or attached Buddy root and use the printed detached workt
 
 Follow the [ordinary turn workflow and transient exchange criteria](../rituals/capture.md). Both paths use the same start and finish commands. A clean start prints a fingerprint of the committed instructions in `AGENTS.md`, `system/rituals/`, `system/docs/structure.md` and `system/docs/item-workflow.md` so a chat can reuse previously read procedures across unrelated commits.
 
-Start and finish print timestamps in the notebook time zone and elapsed seconds. Compare the timestamps for the interval between helper invocations, including work in between. Use chat timestamps when available for the full request-to-reply interval. Compare similar clean turns separately from checkpoints and retries. Start and finish pull the regular checkout only on `main`. The detached checkout fetches remote main independently. Journal formatting, item sync, commit and push are part of finish. Commit includes the hook, which reports staged validation separately. The checker streams eligible index blobs through one Git batch process before checking the entire public snapshot.
+Start and finish print timestamps in the notebook time zone and elapsed seconds. Compare the timestamps for the interval between helper invocations, including work in between. Use chat timestamps when available for the full request-to-reply interval. Compare similar clean turns separately from checkpoints and retries. Start and finish pull the regular checkout only on `main`. The detached checkout fetches remote main independently. Journal formatting, item sync, commit and push are part of finish. Commit includes the hook, which reports staged validation separately. The checker streams eligible index blobs through one Git batch process before checking the entire snapshot outside backstage.
 
 Sync reports each newly assigned ID with its domain and priority paths after saving. A successful finish confirms staged validation and push. If sync ran earlier, use that earlier report.
 
@@ -64,7 +65,7 @@ uv run python system/scripts/turn.py start --chat ID --model "<actual model>"
 
 When Git needs escalation, request it for the whole uv invocation on the first attempt. A temporary file failure under `~/.cache/uv` can occur before Python starts. A writable `UV_CACHE_DIR` can help local commands such as help, though a fresh cache may need downloads.
 
-The first synchronization on an ordinary start is a fast-forward-only pull of regular main from origin, without rebase or autostash. Startup records the pre-pull HEAD for instruction comparisons. A shared file lock serializes Buddy’s regular pulls across chats, including their safety checks. External Git commands can still race. Local edits and pending preservation take the manual handling path first. Off `main`, including detached HEAD, startup and refresh skip regular processing with one warning in chat and no recovery prompt. The detached fetch and connected repository pulls still run. An unsafe Git operation on `main` stops startup. A failed regular pull is reported with options and the detached checkout still requires its own successful fetch.
+The first synchronization on an ordinary start is a fast-forward-only pull of regular main from origin, without rebase or autostash. Startup records the pre-pull HEAD for instruction comparisons. A shared [lock](../docs/script-locks.md) serializes Buddy’s regular pulls across chats, including their safety checks. A chat waits up to 10 minutes for it. External Git commands can still race. Local edits and pending preservation take the manual handling path first. Off `main`, including detached HEAD, startup and refresh skip regular processing with one warning in chat and no recovery prompt. The detached fetch and connected repository pulls still run. An unsafe Git operation on `main` stops startup. A failed regular pull is reported with options and the detached checkout still requires its own successful fetch.
 
 The helper checks regular main without optional index writes before syncing. It fetches remote main, creates or advances a detached worktree under `~/.codex/worktrees/<chat>/<repo>` and prints its path, instruction changes and HEAD. Use that path as the working directory for subsequent commands. Attach it in Codex. Each conversation keeps its own index and ignored recovery files.
 
@@ -74,7 +75,7 @@ After successful startup, the [Capture](../rituals/capture.md) reminder shows th
 
 Startup calls [buddy_tools.py](buddy_tools.py) in the detached checkout before validation, including pickup of a preserved commit. It sets an unset Git hook path to `.githooks` and stops if a custom setting conflicts. Finish checks again after advancing. The hook and journal use the same Prettier with the current checkout’s formatting configuration.
 
-Each clone stores tools under its common Git directory in `buddy/tools`. The cache key covers both npm manifests, Node version, operating system and architecture. A file lock serializes setup across chats. On a miss or missing executable, Buddy runs `npm ci` in a temporary folder with development dependencies included and lifecycle scripts disabled, verifies both pinned versions and publishes the complete directory by rename. A changed key leaves other chats’ versions available. If a command fails because of the environment, follow [Install or repair Buddy’s environment](../docs/installation-guide.md) in the affected checkout and resume the failed step.
+Each clone stores tools under its common Git directory in `buddy/tools`. The cache key covers both npm manifests, Node version, operating system and architecture. A [lock](../docs/script-locks.md) serializes setup across chats. On a miss or missing executable, Buddy runs `npm ci` in a temporary folder with development dependencies included and lifecycle scripts disabled, verifies both pinned versions and publishes the complete directory by rename. A changed key leaves other chats’ versions available. If a command fails because of the environment, follow [Install or repair Buddy’s environment](../docs/installation-guide.md) in the affected checkout and resume the failed step.
 
 If a previous finish or unpublished edit remains, recover it in the printed checkout before reuse. See [startup and publication recovery](../rituals/recover-from-a-failed-pull.md). Keep worktrees until all work has been verified on remote main.
 
@@ -82,7 +83,7 @@ If a previous finish or unpublished edit remains, recover it in the printed chec
 
 Keep the registry under `repositories` in the front matter of [domains/README.md](../../domains/README.md), the YAML header between two `---` lines at the very top. The helper ignores other keys there and YAML blocks in the body. If every entry under `repositories` is commented out or removed, there are no connections. If the note, header or `repositories` key is missing or invalid, connected pulls are blocked and startup says where to look.
 
-Every turn, `start` runs plain `git pull` in each registered checkout. Git uses the checkout’s own configuration. Each report starts with the repository name and pull outcome. A nonzero exit prints `pull FAILED` and the exit code. A checkout where Git could not run shows `pull blocked`. After each pull attempt, including a failure, the helper runs `git status --porcelain=v2 --branch --ahead-behind --untracked-files=normal --ignore-submodules=none -z`. It prints Git’s branch headers and lists the change categories present, without paths, or `changes: clean`. A clean status describes local files only. A failed status check is reported separately and does not change the pull result. Missing checkouts cannot provide status.
+Every turn, `start` runs plain `git pull` in all registered checkouts at the same time, after Buddy’s own pull. Reports still come in registry order. Checkouts that share one Git directory, such as linked worktrees, take turns. Git uses the checkout’s own configuration. Each report starts with the repository name and pull outcome. A nonzero exit prints `pull FAILED` and the exit code. A checkout where Git could not run shows `pull blocked`. After each pull attempt, including a failure, the helper runs `git status --porcelain=v2 --branch --ahead-behind --untracked-files=normal --ignore-submodules=none -z`. It prints Git’s branch headers and lists the change categories present, without paths, or `changes: clean`. A clean status describes local files only. A failed status check is reported separately and does not change the pull result. Missing checkouts cannot provide status.
 
 The same status report covers Buddy’s own checkouts at both ends of a turn:
 
@@ -117,7 +118,7 @@ For a saved commit, repeat `uv run python system/scripts/turn.py start --chat ID
 - `--delivery recover` rechecks remote main, then retries the exact saved SHA from the detached checkout or prepares a divergent merge there for [review](../rituals/recover-from-a-failed-pull.md).
 - `--delivery continue` requires verified remote main. When it lacks the commit, start selects a separate detached checkout for this chat, leaving the saved delivery and any pending merge intact. Use that checkout for finish and resume. Return to this chat for recovery. If main already contains the commit, normal validation and follow-up apply.
 
-Repeat start under the same chat ID after interruption. Each chat’s own record lives under the common Git directory in `buddy/`. If the edits disappear before approval, start clears the pending decision and opens remote main. Only the processing chat describes the batch and handles its triggers. Use the preservation SHA for discovery and the printed detached HEAD for finish. Discovery reports exact public line matches for edits and deletions. Check for related wording and settle scope separately before changing other notes.
+Repeat start under the same chat ID after interruption. Each chat’s own record lives under the common Git directory in `buddy/`. If the edits disappear before approval, start clears the pending decision and opens remote main. Only the processing chat describes the batch and handles its triggers. Use the preservation SHA for discovery and the printed detached HEAD for finish. Discovery reports exact line matches outside backstage for edits and deletions. Check for related wording and settle scope separately before changing other notes.
 
 ### Finish a turn
 
@@ -132,7 +133,7 @@ EOF_JOURNAL
 - `--subject` supplies the commit subject. Standard input supplies the nonempty Markdown journal body. Write links relative to the dated journal file.
 - `--type` is for the checkpoint script. Ordinary turns leave it out and get a User request entry.
 
-Finish takes every checked item out of the priority lists and writes its line under **Closed** in the journal. An item the user checked in a preserved manual commit goes in that Manual change entry and the rest go in the User request entry. Items checked in a manual commit that another chat is still describing stay in their list for that chat. `Closed in the journal` lists the IDs.
+Finish takes every checked item out of the priority lists and writes its line in the journal. A completed item goes under **Closed**. An item with `Let go:` in its line goes under **Let go** without a checkbox. An item the user checked in a preserved manual commit goes in that Manual change entry and the rest go in the User request entry. Items checked in a manual commit that another chat is still describing stay in their list for that chat. `Closed in the journal` lists the IDs.
 
 [journal_tools.py](journal_tools.py) writes the entry heading as `## 2026-12-24T09:12:40+02:00 — User request`. The types are User request, Manual change, Deleted content and Checkpoint. Entries saved together share one timestamp. The body may use headings from level 3 down, because levels 1 and 2 mark days and entries.
 
@@ -150,7 +151,7 @@ For a manual commit, the script prints `Reformatted <path>` for each file it cha
 
 Remaining lint findings block the commit. For a manual pass that applies Ruff’s safe lint fixes, run `uv run --locked ruff check --fix .` followed by `uv run --locked ruff format .`. Findings without an applicable safe fix still need attention.
 
-Finish fetches and fast-forwards before appending. On a refused update reconcile local work before retrying. It syncs and closes items in memory, then saves the updated HEAD, journal hashes and planned note changes before touching any file. An interrupted finish therefore neither loses nor repeats a closed item. It appends once, saves the notes, syncs items again, stages all, commits through the hook and pushes `HEAD:refs/heads/main`. Verify the reported revision. For a linked review use `uv run python system/scripts/turn.py followup --head SHA --model MODEL --subject "Record review"` without another journal entry.
+Finish fetches and fast-forwards before appending. On a refused update reconcile local work before retrying. It syncs and closes items in memory, then saves the updated HEAD, journal hashes and planned note changes before touching any file. An interrupted finish therefore neither loses nor repeats a closed item. A note with Windows line endings (CRLF) is saved with ordinary ones (LF) when the finish or sync changes it. It appends once, saves the notes, syncs items again, stages all, commits through the hook and pushes `HEAD:refs/heads/main`. Verify the reported revision. For a linked review use `uv run python system/scripts/turn.py followup --head SHA --model MODEL --subject "Record review"` without another journal entry.
 
 Use `uv run python system/scripts/turn.py resume --head TURN_HEAD` with the retry SHA after interruption. A competing push starts a merge without committing. Python combines append-only journal entries in timestamp order, reading only the time from each heading, and repeats validation. Review overlapping changes even on a clean merge. If prompted, resolve and stage all, then resume with `--reviewed`. An altered journal prefix requires reconciliation. Publication requires verified remote ancestry.
 
@@ -171,9 +172,11 @@ Keep item IDs in ordinary output. Keep private marker locations out of replies. 
 | `--type "Manual change"` | Entries of this type. Repeat the option to include several types. |
 | `--date 2026-12-24` | Entries from one day. For a range use `--since` and `--until`, together or alone. Both ends are included. |
 | `--id TR4N7` | Entries mentioning this item. |
-| `--closed` | Entries that closed at least one item. With `--id`, only entries that closed that item. |
+| `--closed` | Entries that closed at least one item, whether it was completed or let go, and even if it was reopened later. With `--id`, only entries that closed that item. |
 
 Add `--commit` to print the commit that added each entry. If Buddy deleted something, the same commit contains the deletion. The search skips older entries without a type in the heading. For any other text, use an ordinary search.
+
+A journal line counts as a closed item if it is an unindented bullet that ends with an item ID link, and either has a checked box or stands in the list below **Closed** or **Let go**. Any other bullet that ends with such a link is only a mention, and lines in code blocks are ignored. If the text starts with `**Reopened on`, `--closed` still finds the line, but item checks no longer treat the item as closed. Keep this form when you edit a journal page by hand.
 
 Entries prepared during a turn wait in `.cache/journal/` of the chat worktree, outside Git, so an interruption doesn’t lose them. Start lists the waiting ones. Finish saves them with the User request entry under one timestamp and clears them once the commit exists. A checkpoint’s own records leave them for the next request.
 
@@ -184,6 +187,10 @@ Entries prepared during a turn wait in `.cache/journal/` of the chat worktree, o
 | `pending` | List waiting entries and whether each has its description. |
 | `discard NAME` | Drop a waiting entry made by mistake, using the name from `pending`. |
 
+## locks.py
+
+[locks.py](locks.py) is the one lock helper the other scripts share. It isn’t a command. [How do Buddy’s scripts avoid getting in each other’s way?](../docs/script-locks.md) lists each lock, its file and its time limit, and says what to do when waiting runs out.
+
 ## Notebook settings
 
 [notebook.py](notebook.py) supplies the clock and GitHub URLs for journal entries and reviews. Set `BUDDY_TIMEZONE` to use a consistent clock across devices. See the [installation guide](../docs/installation-guide.md) for examples.
@@ -192,12 +199,12 @@ Entries prepared during a turn wait in `.cache/journal/` of the chat worktree, o
 
 Checkpoint inspection and completion verify the creation timestamp in the notebook time zone at the start of the PR title. A space and description may follow it. Only the timestamp becomes the tag. New drafts start with just the timestamp.
 
-Run the following from the repository root with `uv run python`. GitHub reports and review items require an authenticated GitHub CLI.
+Run the following from the repository root with `uv run python`. The checkpoint, PR feedback and review item commands (`checkpoint.py`, `ritual-reports.py feedback` and `review-item.py`) require an authenticated GitHub CLI. See [Install or repair Buddy’s environment](../docs/installation-guide.md) for setup.
 
 | Command after the Python prefix | Result |
 | --- | --- |
-| `system/scripts/review-item.py SHA NOTE "Review the change." --after ID` | Verify the implementation belongs to the open main → curated PR, insert the review with a `PR #NUMBER` overview link and a `commit SHORT_SHA` link for each implementation diff beneath the completed item, and sync the priority lists. Use `--heading "## Heading"` when there is no completed item. Use `--also SHA` for another implementation commit. Reusing the SHA preserves its review ID. |
-| `system/scripts/discovery.py summary SHA` | List the public files changed in a preservation commit, identify follow-up triggers and open its Manual change journal entry. Private marker locations appear only in command output. |
+| `system/scripts/review-item.py SHA` | Verify that the implementation commit belongs to the open main → curated PR and print the links for its review item: the PR overview and the commit’s diff. Run it once per commit, because each commit gets its own review. It changes no notes. Write the item by hand as described in [Capture](../rituals/capture.md), step 7. |
+| `system/scripts/discovery.py summary SHA` | List the files changed outside backstage in a preservation commit, identify follow-up triggers and open its Manual change journal entry. Private marker locations appear only in command output. |
 | `system/scripts/discovery.py comments` | List eligible inline and blockquote comment locations during comment pickup. Includes comments in nested list items and skips code. |
 | `system/scripts/checkpoint.py [NUMBER] --merge --head TURN_HEAD --model "MODEL"` | Only for an explicit [checkpoint merge](../rituals/merge-checkpoint.md). Read the journal body from stdin in a clean chat checkout. Verify refs and tag, mark ready, capture once, poll readiness, stop on feedback, merge at the pushed revision and run completion. Retry with the printed original number, original turn HEAD and model. See the ritual for recovery after a pause. |
 | `system/scripts/checkpoint.py NUMBER --complete --model "MODEL"` | After a requested regular merge, verify and tag the result, check trees, synchronize matching history, record completion and open or reuse the timestamped draft. Repeating the command checks the journal and resumes pending writes. When main already contains curated, later changes on main require no reverse review. Timings cover each post-merge phase. Recovery looks for checkpoint records only in committed Checkpoint entries, because any other entry could quote one. |

@@ -1,4 +1,4 @@
-"""Validate local Markdown destinations and item consistency in a public tree.
+"""Validate local Markdown destinations and item consistency outside backstage.
 
 Run against the working checkout or a staged snapshot. Skip private targets and
 external URLs, and allow source material under references as a destination without
@@ -28,7 +28,7 @@ def prose(content):
 def main(root=ROOT):
     """Print all link violations and return true if links or item checks fail.
 
-    Collect public directories and notes first so folder links and Markdown extensions
+    Collect visible directories and notes first so folder links and Markdown extensions
     can be checked separately. Run the item checker from the same tree even when link
     errors were found.
     """
@@ -98,7 +98,7 @@ def main(root=ROOT):
                 )
             if name.endswith("/"):
                 if target not in public_directories:
-                    errors.append(f"{label}: missing public folder: {destination}")
+                    errors.append(f"{label}: missing folder: {destination}")
                 continue
             if target not in notes and (
                 target.suffix == ".md" or not target.suffix or not target.is_file()
@@ -109,7 +109,7 @@ def main(root=ROOT):
     for error in errors:
         print(error)
     print(
-        f"{len(notes)} public notes; {checked} links checked; "
+        f"{len(notes)} notes; {checked} links checked; "
         f"{private_skipped} private references skipped; {len(errors)} errors."
     )
     sys.stdout.flush()

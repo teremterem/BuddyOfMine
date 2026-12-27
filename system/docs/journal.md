@@ -1,6 +1,6 @@
 # How does the journal work?
 
-**TL;DR** The journal keeps one page per day, with an entry for each chat turn except a routine activation. Your own edits, deletions and checkpoints get entries of their own, and closed items are checked lines inside the entry that closed them. Buddy writes the text and the scripts add everything else. To look something up, ask Buddy.
+**TL;DR** The journal keeps one page per day, with an entry for each chat turn except a routine activation. Your own edits, deletions and checkpoints get entries of their own, and closed items are listed inside the entry that closed them, with completed items and items you let go kept apart. Buddy writes the text and the scripts add everything else. To look something up, ask Buddy.
 
 This guide explains what you’ll find there. The commands are in the [scripts guide](../scripts/README.md).
 
@@ -20,6 +20,10 @@ You moved the demo item to Do today and checked off the train tickets.
 ## 2026-12-24T09:12:40+02:00 — User request
 
 You asked which exam topics are left. The answer is in [University DB final](../../../domains/db-exam.md).
+
+**Let go**
+
+- Buy the optional textbook. Let go: the lecture notes are enough. [WX3R7](../../../domains/db-exam.md)
 
 ## 2026-12-24T09:12:40+02:00 — Deleted content
 
@@ -54,10 +58,10 @@ The search skips entries without a type, which older versions of Buddy wrote. Ke
 ## What happens when an item closes?
 
 1. You or Buddy check the item. It stays in its priority list, checked, until the turn finishes.
-2. The finish writes the checked line in the journal and removes the item from the list, in one commit. An item you checked by hand goes in the manual change entry. The rest go in the request entry.
+2. The finish writes the line in the journal and removes the item from the list, in one commit. A completed item is under **Closed** with a checked box. An item you let go is under **Let go** without one, together with the reason. An item you checked by hand goes in the manual change entry. The rest go in the request entry.
 3. Buddy normally removes the checked copy from the domain note in the same turn. If a copy is still there, its link leads to the journal day.
 
-Reopening keeps the same ID. Buddy finds the latest checked line in the journal and puts the item back in Unplanned. The journal line stays. New items never get an ID that already appears in the journal. The [item workflow](item-workflow.md) has the exact steps.
+Reopening keeps the same ID. Buddy finds the latest closed line in the journal and puts the item back in a priority list. The journal line stays, but loses its checkbox and starts with “Reopened on” and a link to that day. A checked box in the journal therefore always means that the item was done and is still closed. New items never get an ID that already appears in the journal. The [item workflow](item-workflow.md) has the exact steps.
 
 ## What counts as a deletion?
 

@@ -150,7 +150,7 @@ def blob(rev, path):
 
 
 def findings(before, after):
-    """Return follow-up prompts for changes between two public line sequences.
+    """Return follow-up prompts for changes between two versions of a file outside backstage.
 
     Map unchanged lines across insertions to distinguish shifted comments from edited
     blocks. Flag changed checked tasks and loss of nonblank text for human inspection.
@@ -186,7 +186,7 @@ def findings(before, after):
 
 
 def matching_passages(removed):
-    """Locate exact public copies in one pass, without exposing text or applying edits."""
+    """Locate exact copies outside backstage in one pass, without exposing text or applying edits."""
     from material import public_notes
 
     if not removed:

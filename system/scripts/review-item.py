@@ -1,142 +1,47 @@
-"""Link a Buddy implementation review to verified standing PR commits.
+"""Verify an implementation commit and print the links for its review item.
 
-Resolve requested revisions against the open PR before taking the item lock. Record
-one review covering all requested diffs and verify both Markdown copies.
+Check that the commit belongs to the open standing PR. Each commit gets a review of its
+own, so the script takes only one. Write the review item itself by hand, because its
+place and wording take judgment.
 """
 
 import argparse
 import os
 import re
-from pathlib import Path
 
-import items
 from checkpoint import output, standing
+from items import ROOT
 
 
-def record(args, pr, shas):
-    """Insert or extend a review in the selected note and synchronize its index entry.
+def review_links(commit):
+    """Return Markdown links to the standing PR and to the commit's diff in it.
 
-    Reuse an unambiguous open review matching any requested diff. For a new item, require
-    one completed anchor or one exact heading. Check the resulting description and
-    URLs before saving changes.
+    Stop unless exactly one standing PR is open and contains the commit.
     """
-    notes = items.read_notes()
-    if args.note not in notes or not args.note.is_relative_to(items.DOMAINS):
-        raise SystemExit("Choose an existing maintained domain note.")
-    original = items.original_text(notes)
-    url = pr["url"]
-    overview = f"[PR #{pr['number']}]({url})"
-    diffs = [f"{url}/commits/{sha}" for sha in shas]
-    diff = diffs[0]
-    matches = [
-        r
-        for r in items.entries(notes)
-        if not r.path.is_relative_to(items.PRIORITIES)
-        and not r.checked
-        and any(link in notes[r.path][r.number] for link in diffs)
-        and "review" in notes[r.path][r.number].lower()
-    ]
-    commit_links = [f"[commit {sha[:7]}]({diff})" for sha, diff in zip(shas, diffs)]
-    text = f"{args.description} {overview}, {', '.join(commit_links)}."
-    if matches:
-        if len(matches) != 1 or matches[0].path != args.note:
-            raise SystemExit("Existing review found at another or ambiguous location.")
-        row = matches[0]
-        index = items.validate(notes)[row.key]
-        for target in (row, index):
-            line = notes[target.path][target.number]
-            additions = [
-                text
-                for text in (args.description, *commit_links, overview)
-                if text not in line
-            ]
-            if additions:
-                prefix, _, suffix = line.rpartition(target.link)
-                line = prefix + " ".join([*additions, target.link]) + suffix
-            notes[target.path][target.number] = line
-    else:
-        lines = notes[args.note]
-        if args.after:
-            anchors = [
-                r
-                for r in items.entries({args.note: lines})
-                if r.key == args.after and r.checked
-            ]
-            if len(anchors) != 1:
-                raise SystemExit("Expected one completed checkbox for --after.")
-            pos = anchors[0].number + 1
-        else:
-            headings = [
-                n for n, line in enumerate(lines) if line.strip() == args.heading
-            ]
-            if len(headings) != 1:
-                raise SystemExit("Expected one matching Markdown heading.")
-            pos = headings[0] + 1
-            lines.insert(pos, "\n")
-            pos += 1
-        lines.insert(pos, f"- [ ] {text}\n")
-    items.update(notes, "sync", None, None)
-    records = [
-        r
-        for r in items.entries(notes)
-        if r.path == args.note
-        and not r.checked
-        and diff in notes[r.path][r.number]
-        and args.description in notes[r.path][r.number]
-    ]
-    if len(records) != 1:
-        raise SystemExit("Unable to verify domain review.")
-    index = items.validate(notes)[records[0].key]
-    if not all(
-        value in notes[row.path][row.number]
-        for row in (records[0], index)
-        for value in (overview, *commit_links, args.description)
-    ):
-        raise SystemExit("Unable to verify both copies of the review links.")
-    items.save_changes(notes, original)
-    print("Verified review", index.key, url, diff)
-
-
-parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("commit")
-parser.add_argument(
-    "--also", action="append", default=[], help="Additional implementation SHA"
-)
-parser.add_argument("note", type=Path)
-parser.add_argument("description", help="One sentence describing what to review")
-place = parser.add_mutually_exclusive_group(required=True)
-place.add_argument("--after", help="Completed item ID")
-place.add_argument("--heading", help="Exact Markdown heading in note")
-if __name__ == "__main__":
-    args = parser.parse_args()
-    os.chdir(items.ROOT)
-    commits_requested = [args.commit, *args.also]
-    if (
-        not all(re.fullmatch("[0-9a-f]{7,40}", c) for c in commits_requested)
-        or "review" not in args.description.lower()
-        or "\n" in args.description
-    ):
-        parser.error(
-            "Provide a commit SHA and a single-line review description containing ‘review’."
-        )
-    shas = [
-        output("git", "rev-parse", "--verify", c + "^{commit}")
-        for c in commits_requested
-    ]
+    if not re.fullmatch("[0-9a-f]{7,40}", commit):
+        raise SystemExit("Provide a commit SHA with 7 to 40 characters.")
+    sha = output("git", "rev-parse", "--verify", commit + "^{commit}")
     prs = standing()
     if len(prs) != 1:
-        parser.error("Expected one standing PR.")
-    pr = prs[0]
-    repo = pr["url"].split("github.com/")[1].split("/pull/")[0]
-    commits = output(
+        raise SystemExit("Expected one standing PR.")
+    url = prs[0]["url"]
+    repo = url.split("github.com/")[1].split("/pull/")[0]
+    published = output(
         "gh",
         "api",
         "--paginate",
-        f"repos/{repo}/pulls/{pr['number']}/commits",
+        f"repos/{repo}/pulls/{prs[0]['number']}/commits",
         "--jq",
         ".[].sha",
     ).splitlines()
-    if not set(shas).issubset(commits):
-        parser.error("Commit could not be verified in the standing PR.")
-    with items.locked():
-        record(args, pr, shas)
+    if sha not in published:
+        raise SystemExit(f"Commit {sha[:7]} is not in the standing PR. Push first.")
+    return f"[PR #{prs[0]['number']}]({url}), [commit {sha[:7]}]({url}/commits/{sha})"
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("commit", help="the one commit that the review covers")
+    args = parser.parse_args()
+    os.chdir(ROOT)
+    print(review_links(args.commit))

@@ -9,8 +9,8 @@ from pathlib import Path
 
 import buddy_tools
 
-PUBLIC = ["--", ".", ":(exclude)backstage/**", ":(exclude,glob)**/references/**"]
-MAINTAINED = [*PUBLIC, ":(exclude)archive/**", ":(exclude).agents/**"]
+CHECKED = ["--", ".", ":(exclude)backstage/**", ":(exclude,glob)**/references/**"]
+MAINTAINED = [*CHECKED, ":(exclude)archive/**", ":(exclude).agents/**"]
 SCRIPTS = Path(__file__).resolve().parent
 
 
@@ -112,7 +112,7 @@ def check(files, base, original, env, pickup):
         [sys.executable, SCRIPTS / "check-staged.py"], check=False, env=env
     )
     whitespace = subprocess.run(
-        ["git", "diff", "--cached", "--check", *base, *PUBLIC], check=False, env=env
+        ["git", "diff", "--cached", "--check", *base, *CHECKED], check=False, env=env
     )
     return passed and not snapshot.returncode and not whitespace.returncode
 

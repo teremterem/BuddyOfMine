@@ -2,7 +2,7 @@
 
 [Chat guidance](../../AGENTS.md) applies. If recording fails, restore the original text and report the unfinished step.
 
-When an edit removes public information that isn't kept anywhere else, record it in the journal as a Deleted content entry. Apply this to your own edits and when picking up local changes. Git keeps the text itself, so copy nothing into the archive.
+When an edit outside backstage removes information that isn't kept anywhere else, record it in the journal as a Deleted content entry. Apply this to your own edits and when picking up local changes. Git keeps the text itself, so copy nothing into the archive.
 
 Everything deleted in one commit shares one entry, with a bullet for each deleted thing. The commit decides, not the number of turns or files. If the user deleted something by hand and you delete something else in the same turn, those are two commits and get two entries.
 
