@@ -19,4 +19,4 @@ Only a Markdown output filename ending in `.md` selects bold speaker labels and 
 
 Check cue order and voice labels. Keep repeated captions and unlabeled speech as converted. Report failures or an empty transcript without inferring missing words or speakers.
 
-For timed captions with only cue IDs removed, use `$vtt-remove-ids`.
+For timed captions with only cue IDs removed, use the `vtt-remove-ids` skill.

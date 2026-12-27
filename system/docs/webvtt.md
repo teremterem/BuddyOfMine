@@ -1,18 +1,18 @@
 # How do I convert WebVTT captions?
 
-**TL;DR** Use `$vtt-remove-ids` to keep timed captions or `$vtt-transcript` to extract readable speech. Both accept the original file. A supplied output path can overwrite an existing file.
+**TL;DR** Use `vtt-remove-ids` to keep timed captions or `vtt-transcript` to extract readable speech. Both accept the original file. A supplied output path can overwrite an existing file.
 
-Buddy includes two skills in `.agents/skills/`. Give either skill the original UTF-8 `.vtt` file. You can ask for the result in ordinary language or name the skill directly.
+Buddy includes two skills in `.agents/skills/`, with links in `.claude/skills/` for Claude Code. Give either skill the original UTF-8 `.vtt` file. You can ask for the result in ordinary language or name the skill directly.
 
 ## How do I keep the timestamps?
 
-Ask `$vtt-remove-ids` to remove cue IDs from `meeting.vtt` and save `meeting-clean.vtt`.
+Ask `vtt-remove-ids` to remove cue IDs from `meeting.vtt` and save `meeting-clean.vtt`.
 
 The skill removes the identifier line immediately above each recognized cue timing line, whether the ID is a UUID, a number or a name. The result keeps timestamps, cue settings, voice tags, layout and line endings. Cues without IDs pass through unchanged.
 
 ## How do I get a readable transcript?
 
-Ask `$vtt-transcript` to turn `meeting.vtt` into Markdown or plain text. It handles cue IDs directly.
+Ask `vtt-transcript` to turn `meeting.vtt` into Markdown or plain text. It handles cue IDs directly.
 
 The skill extracts speech in cue order and drops IDs, timings, cue settings, notes and recognized markup. It trims lines, skips blank lines and keeps repeated captions. Speech without a voice tag stays unlabeled.
 
