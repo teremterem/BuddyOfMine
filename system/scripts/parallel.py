@@ -245,9 +245,27 @@ def identity(chat, new=False):
     return name
 
 
-def checkout(root, name, revision, *, advance=True):
-    path = Path.home() / ".codex" / "worktrees" / name / root.name
+def chat_path(root, name, worktrees):
+    """Find this chat's worktree wherever it is, or place a new one in the given folder.
+
+    The folder comes from the agent, because only the agent knows its harness. Take a
+    relative folder from the regular checkout.
+    """
+    for row in git("worktree", "list", "--porcelain", "-z").split("\0"):
+        path = Path(row.removeprefix("worktree "))
+        if row.startswith("worktree ") and path.parent.name == name and path.exists():
+            return path
+    folder = root / Path(worktrees).expanduser()
+    return folder.resolve() / name / root.name
+
+
+def checkout(root, name, revision, worktrees, *, advance=True):
+    path = chat_path(root, name, worktrees)
     if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.is_relative_to(root.resolve()):
+            # Keep a worktree inside the regular checkout out of its Git status.
+            (path.parent / ".gitignore").write_text("*\n")
         git("worktree", "add", "--detach", str(path), revision)
     print("Chat worktree:", path, flush=True)
     os.chdir(path)
@@ -288,7 +306,7 @@ def delivery_tip(commit):
     )
 
 
-def deliver(root, name, owner, state, action, fresh):
+def deliver(root, name, owner, state, action, fresh, worktrees):
     commit = state["commit"]
     base = state["base"]
     event("preservation", "committed", revision=commit)
@@ -297,7 +315,13 @@ def deliver(root, name, owner, state, action, fresh):
         run("push", "origin", f"{commit}:refs/heads/main")
     separate = action == "continue"
     try:
-        checkout(root, name + ".remote" if separate else name, base, advance=False)
+        checkout(
+            root,
+            name + ".remote" if separate else name,
+            base,
+            worktrees,
+            advance=False,
+        )
     except SystemExit:
         event(
             "delivery",
@@ -373,7 +397,7 @@ def manual(args, root, name, preserve):
     if action and not state.get("commit"):
         raise SystemExit("No saved delivery for this chat. Repeat ordinary start.")
     if state.get("commit"):
-        return deliver(root, name, owner, state, action, False)
+        return deliver(root, name, owner, state, action, False, args.worktrees)
     current = batch()
     if not state and current:
         if args.edits == "process":
@@ -441,7 +465,7 @@ def manual(args, root, name, preserve):
         )
     state["commit"] = commit
     save(owner, state)
-    return deliver(root, name, owner, state, action, fresh)
+    return deliver(root, name, owner, state, action, fresh, args.worktrees)
 
 
 def begin(args, preserve):
@@ -464,7 +488,7 @@ def begin(args, preserve):
         report_pull("Regular checkout startup pull", issue)
         if not issue:
             print(f"{buddy_name()}: main pull verified", flush=True)
-    checkout(root, name, tip())
+    checkout(root, name, tip(), args.worktrees)
     return before, root
 
 

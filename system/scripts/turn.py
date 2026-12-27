@@ -475,6 +475,13 @@ if __name__ == "__main__":
     commands = parser.add_subparsers(dest="command", required=True)
     opening = commands.add_parser("start")
     opening.add_argument("--model")
+    opening.add_argument(
+        "--worktrees",
+        required=True,
+        metavar="FOLDER",
+        help="where your harness keeps Git worktrees, absolute or relative to the "
+        "regular checkout, or .cache/worktrees if it has no such folder",
+    )
     identity = opening.add_mutually_exclusive_group(required=True)
     identity.add_argument(
         "--new", action="store_true", help="generate a worktree UUID once"
