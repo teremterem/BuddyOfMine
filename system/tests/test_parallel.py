@@ -636,8 +636,8 @@ class TestChats:
         assert p.buddy_name() == "repo"
 
     def test_end_reports_every_checkout_after_refresh(self):
-        Path("domains").mkdir()
-        Path("domains/README.md").write_text(
+        Path("content/domains").mkdir(parents=True)
+        Path("content/domains/README.md").write_text(
             "---\nrepositories:\n  - path: gone\n    remote: git@example.org:me/other.git\n---\n"
         )
         self.commit("registry")

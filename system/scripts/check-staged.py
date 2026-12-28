@@ -23,6 +23,8 @@ import tempfile
 from pathlib import Path
 from time import perf_counter
 
+from notebook import NOT_PRIVATE
+
 
 def copy_blob(batch, object_id, target, relative):
     """Stream one staged blob from a shared Git batch process into target.
@@ -66,7 +68,7 @@ def main():
             "-z",
             "--",
             ".",
-            ":(exclude)backstage/**",
+            NOT_PRIVATE,
             ":(exclude).*",
             ":(exclude,glob)**/.*/**",
         ]

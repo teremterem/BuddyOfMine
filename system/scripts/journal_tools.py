@@ -18,13 +18,26 @@ from pathlib import Path
 from urllib.parse import quote
 
 import parallel
-from items import BOX, CLOSED, ITEM_ROW, LET_GO, LINK, ROOT, closed_rows, entries
+from items import (
+    BOX,
+    CLOSED,
+    DOMAINS,
+    ITEM_ROW,
+    LET_GO,
+    LINK,
+    PRIORITIES,
+    ROOT,
+    closed_rows,
+    entries,
+)
 from material import safe
 from notebook import (
+    BACKSTAGE,
     DELETED,
     MANUAL_CHANGE,
     TYPES,
     github_url,
+    is_private,
     pages,
     parse,
     unfenced_lines,
@@ -84,7 +97,14 @@ def open_manual(commit):
     sha = parallel.git("rev-parse", "--verify", commit + "^{commit}")
     path = PENDING / f"manual-{sha}.json"
     if not path.exists():
-        private = parallel.run("diff", "--quiet", f"{sha}^", sha, "--", "backstage/")
+        private = parallel.run(
+            "diff",
+            "--quiet",
+            f"{sha}^",
+            sha,
+            "--",
+            BACKSTAGE.as_posix(),
+        )
         if private.returncode > 1:
             raise SystemExit("Cannot check the preservation commit.")
         draft = {
@@ -135,7 +155,7 @@ def describe_deletion(source, span, commit, text):
     joins everything deleted in the same commit into one entry.
     """
     source = safe(source)
-    if source.parts[0] == "backstage":
+    if is_private(source):
         raise SystemExit("Never describe backstage deletions.")
     text = require_text(text)
     deleted_in = commit and parallel.git("rev-parse", "--verify", commit + "^{commit}")
@@ -210,8 +230,8 @@ def checked_by_hand(sha):
         f"{sha}^",
         sha,
         "--",
-        "priorities",
-        "domains",
+        PRIORITIES.as_posix(),
+        DOMAINS.as_posix(),
     )
     found = {}
     for revision in (f"{sha}^", sha):

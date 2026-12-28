@@ -26,7 +26,7 @@ class TestRegisteredCheckouts:
         self.git(self.root, "init", "-b", "main", str(self.source))
         self.commit(self.source)
         self.git(self.root, "clone", str(self.source), str(self.clone))
-        (self.root / "domains").mkdir()
+        (self.root / "content/domains").mkdir(parents=True)
         self.register(
             "- path: not-here\n"
             "  remote: git@example.org:me/personal.git\n"
@@ -34,7 +34,7 @@ class TestRegisteredCheckouts:
         )
 
     def register(self, entries):
-        (self.root / "domains/README.md").write_text(
+        (self.root / "content/domains/README.md").write_text(
             "---\ntags: [guide]\nrepositories:\n"
             + textwrap.indent(entries, "  ")
             + "---\n\n# Domains\n\n```yaml\nother: 1\n```\n\n---\n"
@@ -75,7 +75,7 @@ class TestRegisteredCheckouts:
             assert prepare(None, self.root)
 
     def test_unreadable_registry_reports_location(self, subtests):
-        note = self.root / "domains/README.md"
+        note = self.root / "content/domains/README.md"
         text = note.read_text()
         for broken in (
             "# Domains\n",
@@ -91,9 +91,9 @@ class TestRegisteredCheckouts:
         ):
             with subtests.test(broken):
                 note.write_text(broken)
-                self.check(None, False, "Check the header of domains/README.md")
+                self.check(None, False, "Check the header of content/domains/README.md")
         note.unlink()
-        self.check(None, False, "Check the header of domains/README.md")
+        self.check(None, False, "Check the header of content/domains/README.md")
 
     def test_folded_description_and_override(self):
         self.register("- path: x/personal\n  description: >-\n    One\n    line.\n")

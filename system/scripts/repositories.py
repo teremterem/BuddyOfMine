@@ -1,6 +1,6 @@
 """Pull connected checkouts and report Git status without filenames.
 
-The registry is under `repositories` in the front matter of domains/README.md.
+The registry is under `repositories` in the front matter of content/domains/README.md.
 """
 
 import os
@@ -12,7 +12,7 @@ from threading import Lock
 
 import yaml
 
-REGISTRY = Path("domains/README.md")
+REGISTRY = Path("content/domains/README.md")
 OVERRIDES = Path(".cache/repository-paths.yaml")
 
 
@@ -78,7 +78,7 @@ def load(root):
         return registry(root)
     except OSError, ValueError, TypeError:
         print(
-            "Connected repositories blocked. Check the header of domains/README.md and local path overrides or retry after repair."
+            f"Connected repositories blocked. Check the header of {REGISTRY.as_posix()} and local path overrides or retry after repair."
         )
 
 

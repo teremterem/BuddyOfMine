@@ -58,7 +58,7 @@ def notebook(tmp_path, monkeypatch):
     """Write three typed days, an old untyped entry and an unrelated file."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(journal_tools, "ROOT", tmp_path)
-    row = "- [x] Book the train. [TR4N7](../../../domains/tickets.md)"
+    row = "- [x] Book the train. [TR4N7](../../../content/domains/tickets.md)"
     for day, entries in {
         "22": [("User request", "Added TR4N7."), ("Deleted content", "Old list.")],
         "23": [("Manual change", f"Edits.\n\n**Closed**\n\n{row}")],
@@ -179,7 +179,7 @@ def test_pending_command_lists_and_discards(preserved, monkeypatch, capsys):
 
 
 def test_refuses_tracked_checkboxes_in_supplied_text():
-    row = "- [x] Book the train. [TR4N7](../../../domains/tickets.md)"
+    row = "- [x] Book the train. [TR4N7](../../../content/domains/tickets.md)"
     with pytest.raises(SystemExit, match="without a checkbox"):
         journal_tools.require_text(f"Done.\n\n{row}")
     for label in ("**Closed**", "**Let go**"):
@@ -188,8 +188,12 @@ def test_refuses_tracked_checkboxes_in_supplied_text():
     assert journal_tools.require_text("- [ ] A plain checkbox")
 
 
-DONE = "- [x] Book the train. [TR4N7](../../../domains/tickets.md)\n    - Seat 14"
-DROPPED = "- [x] Buy a book. Let go: too long. [B00K5](../../../domains/books.md)"
+DONE = (
+    "- [x] Book the train. [TR4N7](../../../content/domains/tickets.md)\n    - Seat 14"
+)
+DROPPED = (
+    "- [x] Buy a book. Let go: too long. [B00K5](../../../content/domains/books.md)"
+)
 
 
 @pytest.mark.parametrize(
@@ -201,7 +205,7 @@ DROPPED = "- [x] Buy a book. Let go: too long. [B00K5](../../../domains/books.md
             [DROPPED, DONE],
             (
                 f"Text.\n\n**Closed**\n\n{DONE}\n\n**Let go**\n\n"
-                "- Buy a book. Let go: too long. [B00K5](../../../domains/books.md)"
+                "- Buy a book. Let go: too long. [B00K5](../../../content/domains/books.md)"
             ),
         ),
     ],
@@ -214,7 +218,7 @@ def test_items_let_go_are_listed_apart_without_a_checkbox(rows, expected):
 
 
 def test_reopened_lines_are_history_and_other_bullets_are_not_closed_items():
-    link = "[TR4N7](../../../domains/tickets.md)"
+    link = "[TR4N7](../../../content/domains/tickets.md)"
     mark = "**Reopened on [26 December 2026](26.md).** "
     text = (
         f"- The user asked about {link}\n\n"
@@ -229,8 +233,8 @@ def test_reopened_lines_are_history_and_other_bullets_are_not_closed_items():
 def textbooks(preserved):
     """Publish a note with a section to delete and return the last version's ID."""
     git = journal_tools.parallel.git
-    note = Path("domains/db exam.md")
-    note.parent.mkdir()
+    note = Path("content/domains/db exam.md")
+    note.parent.mkdir(parents=True)
     note.write_text(
         "# Exam\n\nKeep.\n\n## Optional [textbooks]\n\n- One\n- Two\n\n## Topics\n\nSQL\n"
     )
@@ -250,8 +254,8 @@ def test_deletion_by_buddy_links_the_last_version_only(textbooks):
     assert draft["type"] == "Deleted content"
     assert journal_tools.render_deleted([draft]) == (
         "- [Last version of “Optional \\[textbooks\\]”]"
-        f"(https://github.com/a/b/blob/{revision}/domains/db%20exam.md?plain=1#L5-L8)"
-        " in `domains/db exam.md`\n\n    Two textbooks."
+        f"(https://github.com/a/b/blob/{revision}/content/domains/db%20exam.md?plain=1#L5-L8)"
+        " in `content/domains/db exam.md`\n\n    Two textbooks."
     )
 
 
@@ -302,7 +306,7 @@ def test_whole_folder_deletion_takes_one_bullet(textbooks, by_hand):
     journal_tools.describe_deletion(note.parent, None, deleted_in, "All\n\n- One")
     ((_, draft),) = journal_tools.ready()
     assert journal_tools.render_deleted([draft]).endswith(
-        f"- [Last version of “domains”](https://github.com/a/b/tree/{revision}/domains)"
+        f"- [Last version of “content/domains”](https://github.com/a/b/tree/{revision}/content/domains)"
         "\n\n    All\n\n    - One"
     )
 
@@ -318,14 +322,14 @@ def test_folder_with_remaining_files_is_refused(textbooks):
 @pytest.mark.parametrize(
     ("path", "lines", "text", "error"),
     [
-        ("domains/db exam.md", [5, 8], " ", "description"),
-        ("domains/db exam.md", [1, 3], "Text.", "still there"),
-        ("domains/db exam.md", [5, 99], "Text.", "line range"),
-        ("domains/db exam.md", [4, 4], "Text.", "empty"),
-        ("domains/missing.md", None, "Text.", "No file or folder"),
-        ("domains", None, "Text.", "still there"),
-        ("domains", [1, 2], "Text.", "naming a folder"),
-        ("backstage/draft.md", None, "Text.", "backstage"),
+        ("content/domains/db exam.md", [5, 8], " ", "description"),
+        ("content/domains/db exam.md", [1, 3], "Text.", "still there"),
+        ("content/domains/db exam.md", [5, 99], "Text.", "line range"),
+        ("content/domains/db exam.md", [4, 4], "Text.", "empty"),
+        ("content/domains/missing.md", None, "Text.", "No file or folder"),
+        ("content/domains", None, "Text.", "still there"),
+        ("content/domains", [1, 2], "Text.", "naming a folder"),
+        ("content/backstage/draft.md", None, "Text.", "backstage"),
     ],
 )
 @pytest.mark.usefixtures("textbooks")

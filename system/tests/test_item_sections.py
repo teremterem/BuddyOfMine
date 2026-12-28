@@ -1,3 +1,5 @@
+import subprocess
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -10,7 +12,7 @@ def notebook(tmp_path, monkeypatch):
     """Work in an empty notebook with the helper scripts importable."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.syspath_prepend(items.ROOT / "system/scripts")
-    items.PRIORITIES.mkdir()
+    items.PRIORITIES.mkdir(parents=True)
     items.DOMAINS.mkdir()
 
 
@@ -24,7 +26,7 @@ def test_capture_and_manual_sort():
         items.UNPLANNED: [],
     }
     assigned = items.update(notes)
-    assert items.UNPLANNED == Path("priorities/eisenhower/UNPLANNED.md")
+    assert items.UNPLANNED == Path("content/priorities/current-view/UNPLANNED.md")
     assert notes[items.UNPLANNED][0] == "# Unplanned\n"
     (key,) = items.validate(notes)
     assert assigned == [(key, domain, items.UNPLANNED)]
@@ -87,7 +89,7 @@ def test_new_sub_items_stay_below_a_new_parent(text, expected):
         domain: text.splitlines(keepends=True),
         later: [
             "- [ ] Old [ABC12](../priorities/next.md)\n",
-            "- [ ] Waiting [ABC34](../priorities/eisenhower/UNPLANNED.md)\n",
+            "- [ ] Waiting [ABC34](../priorities/current-view/UNPLANNED.md)\n",
             "    - [ ] Last\n",
         ],
     }
@@ -149,148 +151,224 @@ def test_recognize_final_id_link_on_checkbox():
     assert row.checked
 
 
+def commit():
+    """Commit the notebook, because Set aside requires a saved starting point."""
+    for command in (
+        ["init", "--quiet"],
+        ["add", "--all"],
+        ["commit", "--quiet", "--allow-empty", "--no-gpg-sign", "-m", "Notes"],
+    ):
+        identity = ["-c", "user.name=Test", "-c", "user.email=test@example.invalid"]
+        subprocess.run(["git", *identity, *command], check=True)
+
+
+def write(files):
+    """Write several notes, creating their folders."""
+    for path, text in files.items():
+        items.write_note(Path(path), text)
+
+
+def contents():
+    """Map every visible file to its contents."""
+    return {
+        str(path): path.read_bytes()
+        for path in Path().rglob("*")
+        if path.is_file() and ".git" not in path.parts
+    }
+
+
+MATRIX = items.PRIORITIES / "current-view"
+ROW = "- [ ] Plan [ABC12]({})\n"
+
+
 @pytest.mark.usefixtures("notebook")
-def test_set_aside_lists_and_links(subtests):
-    domain = items.DOMAINS / "work.md"
-    intro = "[Current](../priorities/eisenhower/do-today.md)\n"
-    intro += "[Inbox](../priorities/eisenhower/UNPLANNED.md)\n"
-    domain.write_text(intro + "- [ ] Next\n")
-    notes = items.read_notes()
-    items.update(notes)
-    for path, lines in notes.items():
-        items.write_note(path, "".join(lines))
-    today = items.PRIORITIES / "eisenhower/do-today.md"
-    today.write_text("- [ ] Plan [ABC12](../../domains/work.md)\n")
-    with domain.open("a") as stream:
-        stream.write("- [ ] Plan [ABC12](../priorities/eisenhower/do-today.md)\n")
-    custom = today.with_name("custom.md")
-    custom.write_text("[Work](../../domains/work.md) [Plan](do-today.md)\n")
-    nested = today.parent / "plans/later.md"
-    nested.parent.mkdir()
-    nested.write_text("[Custom](../custom.md)\n")
-    source = today.parent / "references/source.md"
-    source.parent.mkdir()
-    source.write_text("[Work](../../../domains/work.md)\n")
-    alias = today.with_name("alias.md")
-    alias.symlink_to("../../domains/work.md")
-    outside = items.PRIORITIES / "plans/stays.md"
-    outside.parent.mkdir()
-    outside.write_text("[Custom](../eisenhower/custom.md) [Folder](../eisenhower/)\n")
-    root_file = items.PRIORITIES / "ideas.md"
-    root_file.write_text("[Work](../domains/work.md)\n")
-    kept = root_file.read_text()
+def test_set_aside_joins_the_lists_into_one_file(monkeypatch):
+    moment = datetime(2026, 12, 28, 11, 52, tzinfo=UTC)
+    monkeypatch.setattr(items, "notebook_time", lambda: moment)
+    write(
+        {
+            MATRIX / "a.md": "[Work](../../domains/work.md) [Plan](do-today.md)\n",
+            MATRIX / "UNPLANNED.md": "- [ ] Next [DEF34](../../domains/work.md)\n",
+            MATRIX / "urgent.md": "",
+            MATRIX / "do-today.md": "\n# Mine\n\n---\n\n"
+            + ROW.format("../../domains/work.md"),
+            MATRIX / ".hidden": "",
+            "content/priorities/ideas.md": "[A](current-view/a.md) [Folder](current-view/)\n",
+            "content/domains/work.md": "[Today](../priorities/current-view/do-today.md)\n"
+            "[Inbox](../priorities/current-view/UNPLANNED.md)\n"
+            + ROW.format("../priorities/current-view/do-today.md")
+            + "- [ ] Next [DEF34](../priorities/current-view/UNPLANNED.md)\n",
+        }
+    )
+    commit()
     items.set_aside(items.read_notes())
-    assert root_file.read_text() == kept
-    (saved,) = items.SET_ASIDE.glob("*/do-today.md")
-    assert "ABC12" in saved.read_text()
-    assert str(saved) in domain.read_text()
-    assert "ABC12" not in today.read_text()
-    folder = saved.parent
-    unplanned = folder / items.UNPLANNED.name
-    assert "- [ ] Next [" in unplanned.read_text()
-    assert not items.UNPLANNED.exists()
-    assert {path.name for path in folder.iterdir()} == {
-        "UNPLANNED.md",
-        "do-today.md",
-        "custom.md",
-        "alias.md",
-        "plans",
-        "references",
-    }
-    assert {path.name for path in today.parent.iterdir()} == {
-        "do-today.md",
-        "important.md",
-        "urgent.md",
-        "will-not-do.md",
-    }
-    assert (folder / "custom.md").read_text() == (
-        "[Work](../../../domains/work.md) [Plan](do-today.md)\n"
+    name = "2026-12-28-115200.md"
+    assert [path.name for path in items.SET_ASIDE.iterdir()] == [name]
+    assert (
+        (items.SET_ASIDE / name).read_text()
+        == f"""# Set aside on 2026-12-28 at 11:52:00
+
+---
+
+`content/priorities/current-view/do-today.md`
+
+---
+
+# Mine
+
+---
+
+- [ ] Plan [ABC12](../../domains/work.md)
+
+---
+
+`content/priorities/current-view/urgent.md`
+
+---
+
+---
+
+`content/priorities/current-view/UNPLANNED.md`
+
+---
+
+- [ ] Next [DEF34](../../domains/work.md)
+
+---
+
+`content/priorities/current-view/a.md`
+
+---
+
+[Work](../../domains/work.md) [Plan]({name})
+"""
     )
-    assert (folder / "plans/later.md").read_text() == "[Custom](../custom.md)\n"
-    assert (folder / "references/source.md").read_text() == (
-        "[Work](../../../domains/work.md)\n"
+    # Links to a standard list open the fresh one. The others follow the saved text.
+    assert Path("content/domains/work.md").read_text() == (
+        "[Today](../priorities/current-view/do-today.md)\n"
+        f"[Inbox](../priorities/set-aside/{name})\n"
+        + ROW.format(f"../priorities/set-aside/{name}")
+        + f"- [ ] Next [DEF34](../priorities/set-aside/{name})\n"
     )
-    assert (folder / "alias.md").samefile(domain)
-    assert outside.read_text() == (
-        f"[Custom](../{folder.relative_to(items.PRIORITIES)}/custom.md)"
-        " [Folder](../eisenhower/)\n"
+    assert Path("content/priorities/ideas.md").read_text() == (
+        f"[A](set-aside/{name}) [Folder](current-view/)\n"
     )
-    for path in items.LISTS:
-        with subtests.test(path=path):
-            if path == items.UNPLANNED:
-                # Both the ordinary link and the item link follow the saved Unplanned.
-                assert domain.read_text().count(f"(../{unplanned})") == 2
-            else:
-                assert path.read_text().splitlines() == [
-                    f"# {items.LISTS[path][0]}",
-                    "",
-                    items.LISTS[path][1],
-                ]
-    assert domain.read_text().startswith(intro.splitlines()[0])
+    fresh = {path for path in items.LISTS if path != items.UNPLANNED}
+    assert set(MATRIX.iterdir()) == fresh | {MATRIX / ".hidden"}
+    for path in fresh:
+        title, purpose = items.LISTS[path]
+        assert path.read_text() == f"# {title}\n\n{purpose}\n"
     assert len(items.validate(items.read_notes())) == 2
 
 
-def snapshot(root):
-    """Map every path below a folder to its link target, contents or None for a folder."""
-    return {
-        path: path.readlink()
-        if path.is_symlink()
-        else path.read_bytes()
-        if path.is_file()
-        else None
-        for path in root.rglob("*")
-    }
+@pytest.mark.usefixtures("notebook")
+def test_set_aside_asks_about_files_it_cannot_join():
+    write(
+        {
+            MATRIX / "do-today.md": "# Mine\n",
+            MATRIX / "photo.png": "",
+            MATRIX / "plans/later.md": "[Work](../../../domains/work.md)\n",
+            MATRIX / "plans/deep/last.md": "Last\n",
+            MATRIX / "sources/references/source.md": "Source\n",
+            "content/domains/work.md": "# Work\n",
+        }
+    )
+    commit()
+    before = contents()
+    with pytest.raises(ValueError, match="Nothing was set aside") as error:
+        items.set_aside(items.read_notes())
+    assert "photo.png" in str(error.value)
+    assert "Subfolders: content/priorities/current-view/plans" in str(error.value)
+    with pytest.raises(ValueError, match="cannot be joined") as error:
+        items.set_aside(items.read_notes(), subfolders="join")
+    assert "references/source.md" in str(error.value)
+    with pytest.raises(ValueError, match="Subfolders"):
+        items.set_aside(items.read_notes(), leave_others=True)
+    assert contents() == before
 
 
 @pytest.mark.usefixtures("notebook")
-@pytest.mark.parametrize("failure", ["rename", "write", "validate"])
-@pytest.mark.parametrize("matrix_exists", [True, False])
-def test_set_aside_restores_everything_after_a_failure(
-    monkeypatch, failure, matrix_exists
-):
-    matrix = items.PRIORITIES / "eisenhower"
-    (items.PRIORITIES / "ideas.md").write_text("[Work](../domains/work.md)\n")
-    (items.DOMAINS / "work.md").write_text("[Ideas](../priorities/ideas.md)\n")
-    if matrix_exists:
-        (matrix / "plans").mkdir(parents=True)
-        (matrix / "do-today.md").write_text("# Mine\n")
-        (matrix / "plans/later.md").write_text("[Work](../../../domains/work.md)\n")
-        (matrix / "alias.md").symlink_to("../../domains/work.md")
-    items.SET_ASIDE.mkdir()
-    before = snapshot(Path())
-    notes = items.read_notes()
-
-    def fail_on(original, call):
-        """Raise on the numbered call and pass every other call through."""
-        count = 0
-
-        def wrapper(*args):
-            nonlocal count
-            count += 1
-            if count == call:
-                raise OSError("Simulated failure")
-            return original(*args)
-
-        return wrapper
-
-    if failure == "rename":
-        monkeypatch.setattr(Path, "rename", fail_on(Path.rename, 1))
-    elif failure == "write":
-        # Fail on the last fresh list, after one moved note is rewritten if there is one.
-        call = 5 if matrix_exists else 4
-        monkeypatch.setattr(items, "write_note", fail_on(items.write_note, call))
+@pytest.mark.parametrize("choice", ["leave", "join"])
+def test_set_aside_follows_the_choice_for_subfolders(choice):
+    kept = {
+        str(MATRIX / "photo.png"): "",
+        str(MATRIX / "sources/references/source.md"): "[Work](x.md)\n",
+    }
+    nested = {
+        str(MATRIX / "plans/later.md"): ROW.format("../../../domains/work.md"),
+        str(MATRIX / "plans/deep/last.md"): "Last\n",
+    }
+    domain = Path("content/domains/work.md")
+    write(
+        kept
+        | nested
+        | {
+            MATRIX / "do-today.md": "# Mine\n",
+            domain: ROW.format("../priorities/current-view/plans/later.md"),
+        }
+    )
+    commit()
+    items.set_aside(items.read_notes(), subfolders=choice, leave_others=True)
+    (saved,) = items.SET_ASIDE.iterdir()
+    for path, text in kept.items():
+        assert Path(path).read_text() == text
+    if choice == "leave":
+        for path, text in nested.items():
+            assert Path(path).read_text() == text
+        assert "plans" not in saved.read_text()
     else:
-        monkeypatch.setattr(items, "validate", fail_on(items.validate, 2))
-    with pytest.raises(OSError, match="Simulated failure"):
-        items.set_aside(notes)
-    assert snapshot(Path()) == before
+        assert not (MATRIX / "plans").exists()
+        assert (
+            "`content/priorities/current-view/plans/deep/last.md`" in saved.read_text()
+        )
+        assert ROW.format("../../domains/work.md") in saved.read_text()
+        assert f"set-aside/{saved.name}" in domain.read_text()
+    assert len(items.validate(items.read_notes())) == 1
+
+
+@pytest.mark.usefixtures("notebook")
+@pytest.mark.parametrize(
+    "path", ["content/priorities/new.md", "content/domains/work.md"]
+)
+def test_set_aside_requires_committed_notes(path):
+    write({MATRIX / "do-today.md": "# Mine\n", "content/domains/work.md": "# Work\n"})
+    commit()
+    write({path: "Edited\n"})
+    before = contents()
+    with pytest.raises(ValueError, match=f"Commit these edits first:\n.*{path}"):
+        items.set_aside(items.read_notes())
+    assert contents() == before
+
+
+@pytest.mark.usefixtures("notebook")
+def test_set_aside_reports_missing_items():
+    # An unclosed code block hides the items in the lists joined after it.
+    write(
+        {
+            MATRIX / "do-today.md": "```\n",
+            MATRIX / "urgent.md": ROW.format("../../domains/work.md"),
+            "content/domains/work.md": ROW.format(
+                "../priorities/current-view/urgent.md"
+            ),
+        }
+    )
+    commit()
+    with pytest.raises(ValueError, match="began changing files: .*ABC12 missing"):
+        items.set_aside(items.read_notes())
+
+
+@pytest.mark.usefixtures("notebook")
+def test_set_aside_needs_a_list():
+    commit()
+    with pytest.raises(ValueError, match="No lists to set aside"):
+        items.set_aside(items.read_notes())
 
 
 @pytest.mark.usefixtures("notebook")
 @pytest.mark.parametrize("extra", ["", "Keep this note.\n"])
 def test_sync_removes_an_empty_unplanned_but_keeps_custom_text(extra):
     title, purpose = items.LISTS[items.UNPLANNED]
-    items.UNPLANNED.parent.mkdir()
+    items.UNPLANNED.parent.mkdir(parents=True)
     items.UNPLANNED.write_text(f"# {title}\n\n{purpose}\n\n## 2026-12-22\n{extra}")
     notes = items.read_notes()
     originals = items.original_text(notes)
@@ -302,6 +380,8 @@ def test_sync_removes_an_empty_unplanned_but_keeps_custom_text(extra):
 @pytest.mark.usefixtures("notebook")
 @pytest.mark.parametrize("state", [" ", "x"])
 def test_first_item_after_reset(state):
+    write({MATRIX / "do-today.md": "# Mine\n"})
+    commit()
     items.set_aside(items.read_notes())
     assert not items.UNPLANNED.exists()
     domain = items.DOMAINS / "work.md"
@@ -317,8 +397,8 @@ def test_first_item_after_reset(state):
 
 
 PAGE = Path("journal/2026/12/24.md")
-SOURCE = Path("priorities/do-now.md")
-WORK = Path("domains/work.md")
+SOURCE = Path("content/priorities/do-now.md")
+WORK = Path("content/domains/work.md")
 
 
 def example():
@@ -335,7 +415,7 @@ def example():
             "- [ ] Next [DEF34](../domains/work.md)\n",
             "## Placeholder\n",
         ],
-        Path("priorities/other.md"): ["# Other\n"],
+        Path("content/priorities/other.md"): ["# Other\n"],
         WORK: [
             "- [ ] Done [ABC12](../priorities/do-now.md)\n",
             "- [ ] Next [DEF34](../priorities/do-now.md)\n",
@@ -356,14 +436,14 @@ def test_checked_item_waits_then_closes_into_the_journal(copy):
     assert ("- [x] Done" in notes[WORK][0]) == copy
     rows = items.close(notes, PAGE, closed)
     assert rows == {
-        "ABC12": "- [x] Done with [details](../../../domains/more.md)."
-        " [ABC12](../../../domains/work.md)\n    - The reason."
+        "ABC12": "- [x] Done with [details](../../../content/domains/more.md)."
+        " [ABC12](../../../content/domains/work.md)\n    - The reason."
     }
     assert "".join(notes[SOURCE]) == (
         "# Do now\n## Today\n### Work\n- [ ] Nested [GHJ56](../domains/work.md)\n"
         "### Work\n- [ ] Next [DEF34](../domains/work.md)\n## Placeholder\n"
     )
-    assert ("[ABC12](../journal/2026/12/24.md)" in notes[WORK][0]) == copy
+    assert ("[ABC12](../../journal/2026/12/24.md)" in notes[WORK][0]) == copy
     # Later syncs leave the closed copy alone.
     before = {path: lines.copy() for path, lines in notes.items()}
     items.update(notes, closed)
@@ -397,8 +477,94 @@ def test_mentions_in_domain_notes_follow_their_item():
     assert "".join(notes[other][3:]) == plain
     # Closing one item sends only its mentions to the journal.
     items.close(notes, PAGE, closed)
-    assert "See [ABC12](../../journal/2026/12/24.md) and [DEF34](" in notes[other][1]
+    assert "See [ABC12](../../../journal/2026/12/24.md) and [DEF34](" in notes[other][1]
     assert priority in notes[SOURCE]
+
+
+@pytest.mark.parametrize("copy", [True, False])
+def test_mentions_in_priority_lists_open_the_domain_note(copy):
+    notes = example()
+    if not copy:
+        del notes[WORK][0]
+    listed = items.PRIORITIES / "plans/list.md"
+    source = items.PRIORITIES / "references/source.md"
+    plain = (
+        "`[DEF34](old.md)` [DEF34](https://example.org/x.md) [READY](old.md) DEF34\n"
+    )
+    text = "After [ABC12](old.md) and [DEF34](../do-now.md).\n"
+    notes[listed] = [text, plain]
+    notes[source] = [text]
+    # A new item takes its mentions along to Unplanned.
+    notes[WORK].append("- [ ] New after [DEF34](../priorities/do-now.md) is done.\n")
+    closed = {}
+    items.update(notes, closed)
+    work = "../../domains/work.md"
+    assert notes[listed] == [f"After [ABC12]({work}) and [DEF34]({work}).\n", plain]
+    assert f"New after [DEF34]({work}) is done." in notes[items.UNPLANNED][-1]
+
+    # The item's own entry decides which domain note a mention opens.
+    moved = items.DOMAINS / "moved.md"
+    row = next(n for n, line in enumerate(notes[WORK]) if "- [ ] Next" in line)
+    notes[moved] = [notes[WORK].pop(row)]
+    items.update(notes, closed)
+    assert "[DEF34](../../domains/moved.md)" in notes[listed][0]
+
+    # A closed item opens the journal unless a domain note still has its checkbox.
+    items.close(notes, PAGE, closed)
+    target = work if copy else "../../../journal/2026/12/24.md"
+    assert notes[listed][0].startswith(f"After [ABC12]({target}) and")
+    assert notes[source] == [text]
+    before = {path: lines.copy() for path, lines in notes.items()}
+    items.update(notes, closed)
+    assert notes == before
+
+
+def test_check_reports_wrong_mentions_without_changing_them():
+    notes = example()
+    closed = {"ZZZZ9": PAGE}
+    items.update(notes, closed)
+    other = items.DOMAINS / "other.md"
+    # Links that only look like item links, or that lead elsewhere on purpose.
+    notes[other] = [
+        "[READY](work.md) [see DEF34](work.md) [DEF34](https://example.org/x.md)\n",
+        "`[DEF34](work.md)` DEF34 [DEF34](../priorities/do-now.md)\n",
+        "```\n",
+        "[DEF34](work.md)\n",
+        "```\n",
+        "[ZZZZ9](../../journal/2026/12/24.md)\n",
+    ]
+    items.validate(notes, closed)
+    wrong = [
+        "See [DEF34](work.md) here.\n",
+        "And [ZZZZ9](../priorities/do-now.md).\n",
+        "- [ ] After [DEF34](work.md). [GHJ56](work.md)\n",
+    ]
+    notes[other] += wrong
+    with pytest.raises(ValueError, match="must link") as error:
+        items.validate(notes, closed)
+    assert sorted(str(error.value).splitlines()) == [
+        f"{other}:7: DEF34 must link to {SOURCE}",
+        f"{other}:8: ZZZZ9 must link to {PAGE}",
+        f"{other}:9: DEF34 must link to {SOURCE}",
+        f"{other}:9: GHJ56 must link to {SOURCE}",
+    ]
+    assert notes[other][6:] == wrong
+    # Priority lists follow their own rule.
+    del notes[other][6:]
+    notes[SOURCE] += [
+        "See [DEF34](../domains/work.md) and [ZZZZ9](../../journal/2026/12/24.md).\n"
+    ]
+    items.validate(notes, closed)
+    wrong = "See [DEF34](do-now.md) and [ZZZZ9](../domains/work.md).\n"
+    notes[SOURCE][-1] = wrong
+    with pytest.raises(ValueError, match="must link") as error:
+        items.validate(notes, closed)
+    line = len(notes[SOURCE])
+    assert str(error.value).splitlines() == [
+        f"{SOURCE}:{line}: DEF34 must link to {WORK}",
+        f"{SOURCE}:{line}: ZZZZ9 must link to {PAGE}",
+    ]
+    assert notes[SOURCE][-1] == wrong
 
 
 @pytest.mark.parametrize(
@@ -406,7 +572,7 @@ def test_mentions_in_domain_notes_follow_their_item():
     [
         pytest.param(
             "\n    - Seat 14\n\n    Second [paragraph](../domains/more.md).\n",
-            "\n    - Seat 14\n\n    Second [paragraph](../../../domains/more.md).",
+            "\n    - Seat 14\n\n    Second [paragraph](../../../content/domains/more.md).",
             "",
             id="detail after a blank line",
         ),
@@ -453,7 +619,7 @@ def test_details_go_to_the_journal_with_their_item(below, journal, left, indent)
     closed = {}
     items.update(notes, closed)
     rows = items.close(notes, PAGE, closed)
-    first = "- [x] Book it [ABC12](../../../domains/work.md)"
+    first = "- [x] Book it [ABC12](../../../content/domains/work.md)"
     assert rows == {"ABC12": f"{first}\n{journal}".rstrip()}
     assert "".join(notes[SOURCE]) == before + shift(left) + after
     assert items.update(notes, closed) == []
@@ -466,7 +632,7 @@ def test_reopening_by_hand_restores_a_closed_item_under_its_id():
     items.close(notes, PAGE, closed)
     row = "- [ ] Done again [ABC12](../domains/work.md)\n"
     # An unchecked domain copy alone is not enough.
-    notes[WORK][0] = "- [ ] Done again [ABC12](../journal/2026/12/24.md)\n"
+    notes[WORK][0] = "- [ ] Done again [ABC12](../../journal/2026/12/24.md)\n"
     with pytest.raises(ValueError, match="also add it to a priority list"):
         items.update(notes, closed)
     notes[SOURCE].append(row)
@@ -483,11 +649,11 @@ def test_reopening_by_hand_restores_a_closed_item_under_its_id():
 
 def test_moving_by_hand_is_checked():
     notes = example()
-    other = Path("priorities/other.md")
+    other = Path("content/priorities/other.md")
     items.update(notes, {})
     row = notes[SOURCE].pop(-2)
     assert "DEF34" in row
-    with pytest.raises(ValueError, match="DEF34 missing from priorities"):
+    with pytest.raises(ValueError, match="DEF34 missing from content/priorities"):
         items.update(notes, {})
     notes[other] += [row, row]
     with pytest.raises(ValueError, match="DEF34: duplicate"):
@@ -499,12 +665,12 @@ def test_moving_by_hand_is_checked():
 
 def test_unrecorded_unchecked_and_orphaned_items_are_errors():
     notes = {SOURCE: [], WORK: ["- [x] Done [ABC12](../priorities/closed.md)\n"]}
-    with pytest.raises(ValueError, match="missing from priorities"):
+    with pytest.raises(ValueError, match="missing from content/priorities"):
         items.validate(notes, {})
     closed = {"ABC12": PAGE}
     with pytest.raises(ValueError, match="must link to journal"):
         items.validate(notes, closed)
-    notes[WORK] = ["- [ ] Done [ABC12](../journal/2026/12/24.md)\n"]
+    notes[WORK] = ["- [ ] Done [ABC12](../../journal/2026/12/24.md)\n"]
     with pytest.raises(ValueError, match="to reopen it"):
         items.validate(notes, closed)
     notes = {SOURCE: ["- [x] Done [ABC12](../domains/gone.md)\n"], WORK: []}
@@ -514,7 +680,7 @@ def test_unrecorded_unchecked_and_orphaned_items_are_errors():
 
 @pytest.mark.usefixtures("notebook")
 def test_closures_name_the_latest_page_and_skip_reopened_lines():
-    row = "[ABC12](../../../domains/work.md)"
+    row = "[ABC12](../../../content/domains/work.md)"
     mark = "**Reopened on [25 December 2026](25.md).** "
     stamp = "2026-12-{}T10:00:00+02:00 — User request"
     PAGE.parent.mkdir(parents=True)
@@ -546,7 +712,7 @@ def test_print_unused_ids_without_changing_notes(monkeypatch, capsys, count):
     # A line without an ID, such as one the user typed, must not stop the command.
     (items.PRIORITIES / "next.md").write_text("- [ ] Typed by hand\n")
     WORK.write_text("- [ ] Old [BBBBB](../priorities/next.md)\n")
-    before = snapshot(Path())
+    before = contents()
     letters = iter("AAAAABBBBBCCCCCCCCCCDDDDD")
     monkeypatch.setattr(items.secrets, "choice", lambda _: next(letters))
     monkeypatch.setattr(items, "ROOT", Path.cwd())
@@ -555,7 +721,7 @@ def test_print_unused_ids_without_changing_notes(monkeypatch, capsys, count):
     )
     items.main()
     assert capsys.readouterr().out.split() == ["CCCCC", "DDDDD"][: count or 1]
-    after = {p: v for p, v in snapshot(Path()).items() if p.parts[0] != ".cache"}
+    after = {p: v for p, v in contents().items() if not p.startswith(".cache")}
     assert after == before
 
 
@@ -578,7 +744,7 @@ def test_items_with_a_new_id_stay_where_they_were_written():
     assert items.update(notes) == []
     assert notes == before
     notes[WORK][1] = notes[WORK][1].replace("DEF34", "DEF35")
-    with pytest.raises(ValueError, match="DEF35 missing from priorities/"):
+    with pytest.raises(ValueError, match="DEF35 missing from content/priorities/"):
         items.update(notes)
 
 

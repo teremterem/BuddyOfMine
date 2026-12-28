@@ -14,6 +14,7 @@ from pathlib import Path
 
 import journal_tools
 from items import ROOT
+from notebook import is_private
 from turn import git
 
 
@@ -219,8 +220,8 @@ def summary(sha):
         last = Path(os.fsdecode(next(records))) if status.startswith(b"R") else first
         old = None if status == b"A" else first
         new = None if status == b"D" else last
-        private = last.parts[0] == "backstage"
-        old_private = first.parts[0] == "backstage"
+        private = is_private(last)
+        old_private = is_private(first)
         if not private:
             print(f"{status.decode()} {last}")
         elif not new or last.suffix != ".md":

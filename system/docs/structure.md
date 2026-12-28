@@ -10,17 +10,19 @@ BuddyOfMine is a Markdown repository for Obsidian and GitHub. Work directly on `
 README.md                       home and domain navigation
 AGENTS.md                       assistant instructions
 archive/YYYY/MM/DD/             archived material by date, except backstage drafts
-priorities/                     priority lists, organized as the user chooses
-  eisenhower/UNPLANNED.md       exists while items await prioritization
-  eisenhower/do-today.md
-  eisenhower/important.md
-  eisenhower/urgent.md
-  eisenhower/will-not-do.md
-  set-aside/                    dated folders of saved Eisenhower lists and Unplanned
-domains/                        current subject notes and item references
-  README.md                     domain guide and connected checkout registry
-backstage/                      private drafting space
-  YYYY/MM/DD/                   consumed or archived private material by date
+content/                        the main folders for the user to work with
+  priorities/                   priority lists, organized as the user chooses
+    current-view/               the lists in use now
+      UNPLANNED.md              exists while items await prioritization
+      do-today.md
+      important.md
+      urgent.md
+      will-not-do.md
+    set-aside/                  dated files, each with the saved Eisenhower lists and Unplanned
+  domains/                      current subject notes and item references
+    README.md                   domain guide and connected checkout registry
+  backstage/                    private drafting space
+    YYYY/MM/DD/                 consumed or archived private material by date
 journal/YYYY/MM/DD.md           typed entries with timestamps, including manual changes and closed items
 system/docs/                    setup and repository guides
   glossary.md                   shared vocabulary
@@ -44,11 +46,13 @@ Before adding a domain note or supporting file, look at the destination folder a
 
 Describe the current state plainly, with relevant source/as-of dates and explicit uncertainty. Put the known next step or reading position near the top when useful. Use only the sections the subject needs. Replace obsolete accounts instead of appending a sequence of updates; conversation history belongs in the journal and Git. Each open item has one entry across the priority lists and one or more domain references. See the [item workflow](item-workflow.md). Completion needs evidence.
 
+You can also put a file directly in `content/` if you don't want to choose a folder yet. When Buddy picks up your local edits, it [offers to sort the file](../rituals/handle-uncommitted-changes.md) into the right folder. Until then, its checkboxes aren't tracked as items.
+
 Capture incomplete information immediately. Choose the closest domain using what is known. When no existing note fits, create a short note named for the known subject and state any uncertainty there. Keep full substantive assistant explanations in the appropriate note and chat concise.
 
 ## Folder indexes
 
-When capturing the first maintained subject in a new domains tree, give [Home](../../README.md) a single domains link to `domains/README.md`. Link from that guide directly to the subject note. As the tree grows, add a guide to a folder when readers need help choosing among its notes. Small domains can continue to share the top-level guide.
+When capturing the first maintained subject in a new domains tree, give [Home](../../README.md) a single domains link to `content/domains/README.md`. Link from that guide directly to the subject note. As the tree grows, add a guide to a folder when readers need help choosing among its notes. Small domains can continue to share the top-level guide.
 
 Use a short `README.md` where several notes are plausible answers to the same question. Group links by the questions readers bring. Give each destination a one-line description of what it answers, and link directly to the authoritative note. A small folder with clear filenames can use its parent’s guide. Keep the index current when a note is added, moved, renamed or removed. Test a familiar question from Home and check that the link label lets the reader choose the right note.
 
@@ -68,7 +72,7 @@ On an explicit request to [archive specified material](../rituals/archive.md), u
 
 ## Backstage
 
-The drafting space is private by default. For a combined consume and reference request, move the named file directly to its visible reference folder before reading. For standalone consumption, read existing references outside backstage (including files in subfolders of `references/`) and already dated backstage material in place. Move other specified files to `backstage/YYYY/MM/DD/` before reading. A request to look does not itself authorize a move.
+The drafting space is private by default. For a combined consume and reference request, move the named file directly to its visible reference folder before reading. For standalone consumption, read existing references outside backstage (including files in subfolders of `references/`) and already dated backstage material in place. Move other specified files to `content/backstage/YYYY/MM/DD/` before reading. A request to look does not itself authorize a move.
 
 Invoked PR-comment resolution permits reading only the backstage file directly commented on, only as needed on that occasion. Human-only comments grant no access. Siblings and other drafts stay private. See [consume](../rituals/consume.md) and [resolve comments](../rituals/resolve-comments.md).
 

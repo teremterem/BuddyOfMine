@@ -1,6 +1,6 @@
 # Attention cues and choices
 
-**TL;DR** A question (❓) needs your answer. A blocker (🛑) marks a required step Buddy still cannot complete after recovery attempts. A warning (⚠️) flags a limitation you should know about without asking you to decide anything.
+**TL;DR** A question (❓) needs your answer. A blocker (🛑) marks a required step Buddy still cannot complete after recovery attempts. A warning (⚠️) flags a limitation or a workaround you should know about without asking you to decide anything.
 
 ## What kinds of messages does Buddy flag?
 
@@ -10,11 +10,11 @@ An [attention cue](glossary.md) is the emoji that marks a question, blocker or w
 | --- | --- | --- |
 | Question (❓) | A decision, missing detail or permission would let work proceed. | The applicable choices below, or a specific answer when the question is open-ended. |
 | Blocker (🛑) | A required step is still blocked after safe recovery. | Usually no preset menu. Buddy reports the affected step, completed work and what needs to happen before it can resume. |
-| Warning (⚠️) | A material limitation needs to be visible and requires no answer. | No choice is requested. One example is a refresh skipped because the user chose to leave edits alone this turn. |
+| Warning (⚠️) | A material limitation needs to be visible, or something didn’t work as expected and Buddy had to work around it. No answer is required. | No choice is requested. One example is a refresh skipped because the user chose to leave edits alone this turn. |
 
 For questions with concrete choices, Buddy uses clickable options when the session supports them. Otherwise Buddy numbers the same choices in chat. When the choice is whether to act or defer, the action comes first. When one copy was removed, for example, Buddy offers to delete the matching copies first and to keep them and restore the removed copy second. Only an explicit answer authorizes that action. Buddy waits for a required answer and accepts a clear reply in chat. If a prompt fails or you report it missing, Buddy repeats the decision directly in chat with numbered choices.
 
-In text replies, sentences marked with attention cues go at the end of the response, with any regular checkout refresh warning first, followed by decisions, blockers and other warnings. The ordinary part of the reply supplies the facts, links and practical consequences. Routine successes, recovered retries and review links use ordinary chat wording.
+In text replies, sentences marked with attention cues go at the end of the response, with any regular checkout refresh warning first, followed by decisions, blockers and other warnings. The ordinary part of the reply supplies the facts, links and practical consequences. Routine successes, plain retries that worked and review links use ordinary chat wording.
 
 ## Manual edits and delivery
 
@@ -49,3 +49,4 @@ One request covers the ordinary steps of the named workflow through completion, 
 
 - **Required work blocked.** Examples include startup still unable to verify remote main, publication still unverified after recovery, unavailable PR feedback needed for a merge, and a conflicting checkpoint tag. In each case, the message names the step waiting on that prerequisite. [Capture](../rituals/capture.md) · [Recover from a failed pull](../rituals/recover-from-a-failed-pull.md) · [Merge a checkpoint](../rituals/merge-checkpoint.md) · [Resolve comments](../rituals/resolve-comments.md)
 - **Material limitation.** Examples include a refresh deferred by the user this turn or incomplete historical check evidence for an already merged checkpoint. On each new turn Buddy asks again about outstanding local edits or pull problems, even after a handoff to another chat, unless the current message answers the question. For a refresh warning, Buddy gives the specific safe cause, such as local edits, an ongoing Git operation, a refused fast-forward or an unverifiable revision. The publication result is reported independently. [Capture](../rituals/capture.md) · [Recover from a failed pull](../rituals/recover-from-a-failed-pull.md) · [Finish a manually merged checkpoint](../rituals/finish-manual-checkpoint.md)
+- **Workaround.** Something in Buddy didn’t work as expected, and Buddy had to leave the expected flow to continue or to repair it. The warning appears even if the result is fine. It says what didn’t work, what Buddy did instead and whether it will probably happen again, so you can decide whether to fix the cause. For example, a script may fail halfway through [Set aside](../rituals/set-aside.md), and Buddy finishes the job by hand. Situations that the normal flow already handles, such as merging another chat’s changes, aren’t flagged. [Agent instructions](../../AGENTS.md)
