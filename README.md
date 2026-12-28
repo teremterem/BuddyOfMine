@@ -6,9 +6,9 @@
 
 ## Where did I leave off?
 
-[Browse all domains by question](domains/README.md). Choose the closest question, then follow the descriptions in each folder to the note about your subject.
+[Browse all domains by question](content/domains/README.md). Choose the closest question, then follow the descriptions in each folder to the note about your subject.
 
-- [Priority lists](priorities/) show what needs attention. Each item’s ID links to the note with its context.
+- [Priority lists](content/priorities/) show what needs attention. Each item’s ID links to the note with its context.
 - [Journal](journal/) records by date what we discussed and decided, and the edits you made yourself.
 
 ## How does Buddy organize material?

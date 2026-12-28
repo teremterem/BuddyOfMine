@@ -2,7 +2,7 @@
 
 **TL;DR** Each tracked item has a five-character ID linking its priority entry to its domain context. Organize the priority list around what needs attention and keep the details in the domain note. Each item must make sense without its neighbors, because they can close or move. Sync checks the links and reconciles completion across copies. When an item closes, the journal keeps its line and the priority list drops it. The journal lists completed items and items you let go separately.
 
-An item is something you want to keep in view, even if it has no next action. Organize the Markdown files under `priorities/` as you choose. These priority lists collectively form the priority index. The helper finds entries recursively. Unplanned lives beside the Eisenhower lists in `priorities/eisenhower/UNPLANNED.md`. Sync creates it when needed and removes it when its last item leaves. Other open Markdown lists can be named and organized freely. The [Set aside ritual](../rituals/set-aside.md) saves everything in `priorities/eisenhower/`, including Unplanned, in a dated folder and creates the four Eisenhower lists afresh. Lists kept elsewhere under `priorities/` stay in place.
+An item is something you want to keep in view, even if it has no next action. Organize the Markdown files under `content/priorities/` as you choose. These priority lists collectively form the priority index. The helper finds entries recursively. Unplanned lives beside the Eisenhower lists in `content/priorities/current-view/UNPLANNED.md`. Sync creates it when needed and removes it when its last item leaves. Other open Markdown lists can be named and organized freely. The [Set aside ritual](../rituals/set-aside.md) saves the lists in `content/priorities/current-view/`, including Unplanned, in one dated file and creates the four Eisenhower lists afresh. Lists kept elsewhere under `content/priorities/` stay in place.
 
 An item closes when you complete it or explicitly let it go. A deliberately deferred item stays open.
 
@@ -26,8 +26,8 @@ When the user asks for a sub-item, write it as an indented checkbox below its pa
 
 Each permanent ID has five uppercase letters or digits from `0123456789ABCDEFGHJKMNPQRSTVWXYZ`. Use the ID alone as the label of the final Markdown link on each checkbox. Start the line with `- [ ] ` for open items or `- [x] ` for completed items. The helper accepts leading and trailing whitespace. For example, a reminder to book the return train has the same ID in both places.
 
-- In `priorities/eisenhower/do-today.md`, `[TR4N7](../../domains/travel/rail/tickets.md)` opens the chosen domain note containing that ID.
-- In the domain note, `[TR4N7](../../../priorities/eisenhower/do-today.md)` opens the list currently holding that ID.
+- In `content/priorities/current-view/do-today.md`, `[TR4N7](../../domains/travel/rail/tickets.md)` opens the chosen domain note containing that ID.
+- In the domain note, `[TR4N7](../../../priorities/current-view/do-today.md)` opens the list currently holding that ID.
 
 Use relative paths from each note. To add context elsewhere, copy the domain-side link with the same ID and run sync to adjust its path. Keep the priority link pointing to one of the matching notes. Sync refreshes every backlink after a move or reopening and repairs the forward link when only one domain note matches. If several notes match and the original destination is gone, choose the destination manually. Never add an HTML comment for the ID.
 
@@ -61,13 +61,13 @@ An item ID is always a clickable link, also in the middle of a sentence or in ch
 | Where you mention the item | Where the link goes |
 | --- | --- |
 | Domain note or chat | The priority list that holds the item now, even if its entry there links to a different domain note. For a closed item, the journal day that closed it. |
-| Priority list | The domain note that the item’s own entry links to |
+| Priority list | The domain note that the item’s own entry links to. For a closed item, a domain note that still has its checkbox, or else the journal day that closed it. |
 | Journal | The domain note about the item, because the item will leave its priority list |
 
 - Leave the ID as plain text in code, commands and commit messages, and when quoting someone.
 - If an item was deleted and has no closed line in the journal, leave its ID as plain text.
 - Never end a checkbox with a mention of another item, because the final link on that line is the item’s own ID. Put text or a period after the mention.
-- After an item moves, closes or reopens, sync and the finish update all its ID links in the domain notes. They leave plain IDs, code, links to other sites, priority lists and the journal alone.
+- After an item moves, closes or reopens, sync and the finish update all its ID links in the domain notes and priority lists. They leave plain IDs, code, links to other sites, external sources and the journal alone.
 
 ## Close and reopen
 
@@ -105,11 +105,11 @@ When deletion of a tracked item is authorized, identify it by ID across the prio
 
 ## Verify
 
-Run `uv run python system/scripts/items.py check` for a read-only check. The pre-commit hook runs the same check on the staged version of the notes. Every open item’s ID appears exactly once under `priorities/` and at least once in maintained Markdown under `domains/`. A closed item’s ID is in the journal and no longer under `priorities/`. The check reports an item in a priority list whose journal line isn’t marked as reopened. The check lists checked items still waiting for a finish without treating them as errors. A mention in the journal, the archive, a private draft or an external source doesn’t count as the domain copy. Sync assigns IDs to new domain checkboxes. Repeated domain references are valid. Sync reports missing entries and duplicates for repair before it writes changes.
+Run `uv run python system/scripts/items.py check` for a read-only check. The pre-commit hook runs the same check on the staged version of the notes. Every open item’s ID appears exactly once under `content/priorities/` and at least once in maintained Markdown under `content/domains/`. A closed item’s ID is in the journal and no longer under `content/priorities/`. The check reports an item in a priority list whose journal line isn’t marked as reopened. The check lists checked items still waiting for a finish without treating them as errors. A mention in the journal, the archive, a private draft or an external source doesn’t count as the domain copy. Sync assigns IDs to new domain checkboxes. Repeated domain references are valid. Sync reports missing entries and duplicates for repair before it writes changes.
 
 In `uv run python system/scripts/items.py sync`, uv starts a Python interpreter compatible with [pyproject.toml](../../pyproject.toml), and the script updates the Markdown checkboxes in the domain notes and priority lists. A [lock](script-locks.md) keeps two helper runs from updating the same checkout at once. Using uv makes the command consistent across machines. Git and uv must be available to the hook. See [Install or repair Buddy’s environment](installation-guide.md) for hook setup.
 
-The check verifies both link labels and destinations against the actual locations of matching IDs. It reports each ID-linked domain checkbox that differs from its priority list checkbox, with both file locations. It also reports domain copies of a closed item that are unchecked or don’t link to the journal day that closed it. Resolve missing IDs first. Only links in the final position on a checkbox line register an item ID. Unlinked paraphrases still require judgment.
+The check verifies both link labels and destinations against the actual locations of matching IDs. This includes item links in the middle of a text, in domain notes and priority lists. It skips code, links to other sites and labels that aren’t the ID of a known item. The check only reports wrong links. Sync repairs them, so if a link leads elsewhere on purpose, first add a word to its label. It reports each ID-linked domain checkbox that differs from its priority list checkbox, with both file locations. It also reports domain copies of a closed item that are unchecked or don’t link to the journal day that closed it. Resolve missing IDs first. Only links in the final position on a checkbox line register an item ID. Unlinked paraphrases still require judgment.
 
 Keep the ID and the checkbox on one line. Introductory prose and section headings can be edited. A table or a custom marker can put an item outside the recognized list format.
 

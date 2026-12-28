@@ -3,53 +3,54 @@
 Check validates the current index. Sync reconciles in-memory rows before saving. AI
 or the user moves and reopens items by hand, and sync repairs the links afterwards.
 New-id prints unused IDs for items that AI writes straight into a chosen list. Checked
-items wait in their list until turn.py records them in the journal. Set-aside moves the contents of the Eisenhower folder into a dated
-folder while retaining item IDs and creates fresh planning lists.
+items wait in their list until turn.py records them in the journal. Set-aside joins the
+Eisenhower lists into one dated file while retaining item IDs and creates fresh lists.
 """
 
 import argparse
 import os
 import re
 import secrets
+import subprocess
 import sys
 import tempfile
 from collections import defaultdict
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import timedelta
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
 
 if __package__:
     from . import locks
-    from .notebook import notebook_time, pages, parse, unfenced_lines
+    from .notebook import CONTENT, notebook_time, pages, parse, unfenced_lines
 else:
     import locks
-    from notebook import notebook_time, pages, parse, unfenced_lines
+    from notebook import CONTENT, notebook_time, pages, parse, unfenced_lines
 
 ROOT = Path(__file__).resolve().parents[2]
-PRIORITIES = Path("priorities")
-DOMAINS = Path("domains")
-UNPLANNED = PRIORITIES / "eisenhower/UNPLANNED.md"
+PRIORITIES = CONTENT / "priorities"
+DOMAINS = CONTENT / "domains"
+CURRENT = PRIORITIES / "current-view"
+UNPLANNED = CURRENT / "UNPLANNED.md"
 SET_ASIDE = PRIORITIES / "set-aside"
 LISTS = {
     UNPLANNED: (
         "Unplanned",
         "New and reopened items wait here until you choose where they belong.",
     ),
-    PRIORITIES / "eisenhower/do-today.md": (
+    CURRENT / "do-today.md": (
         "Do today (important AND urgent)",
         "Use this list for important, time-sensitive items you intend to act on next.",
     ),
-    PRIORITIES / "eisenhower/important.md": (
+    CURRENT / "important.md": (
         "Important (but NOT urgent)",
         "Keep items here that matter to you and deserve planned time even without an immediate deadline.",
     ),
-    PRIORITIES / "eisenhower/urgent.md": (
+    CURRENT / "urgent.md": (
         "Urgent (but NOT important)",
         "Keep items here that need attention soon because a deadline or consequence is approaching.",
     ),
-    PRIORITIES / "eisenhower/will-not-do.md": (
+    CURRENT / "will-not-do.md": (
         "Will not do (NEITHER urgent NOR important)",
         "Keep open items here that you want to remember but have no current intention of scheduling.",
     ),
@@ -262,7 +263,7 @@ def group(records, closed):
     for key in sorted(domains.keys() - indexed.keys()):
         if key not in closed:
             raise ValueError(
-                f"{domains[key][0].location()}: {key} missing from priorities/"
+                f"{domains[key][0].location()}: {key} missing from {PRIORITIES.as_posix()}/"
             )
         for ref in domains[key]:
             if not ref.checked:
@@ -272,39 +273,9 @@ def group(records, closed):
     for key in sorted(indexed.keys() - domains.keys()):
         if not indexed[key].checked:
             raise ValueError(
-                f"{indexed[key].location()}: {key} has no maintained reference under domains/"
+                f"{indexed[key].location()}: {key} has no maintained reference under {DOMAINS.as_posix()}/"
             )
     return indexed, domains
-
-
-def refresh_links(notes, indexed, domains, closed, moves=None):
-    """Repair reciprocal links in place, accounting for planned priority moves.
-
-    Point every ID link in a domain note at the list holding the item, or at the journal
-    day that closed it. That covers mentions in the text as well as domain copies. Repair
-    an invalid priority destination only when the domain choice is unambiguous.
-    """
-    for key, row in indexed.items():
-        choices = {item_link(key, row.path, ref.path) for ref in domains.get(key, ())}
-        if row.link not in choices and len(choices) == 1:
-            prefix, _, suffix = notes[row.path][row.number].rpartition(row.link)
-            notes[row.path][row.number] = prefix + next(iter(choices)) + suffix
-    for path, lines in notes.items():
-        if not path.is_relative_to(DOMAINS):
-            continue
-
-        def refresh(match, path=path):
-            """Return the ID link with its current destination, or anything else as is."""
-            key = match["key"]
-            if key in indexed:
-                source = indexed[key].path
-                return item_link(key, path, (moves or {}).get(source, source))
-            if key in closed:
-                return item_link(key, path, closed[key])
-            return match[0]
-
-        for number, line in list(unfenced_lines(lines)):
-            lines[number] = ID_LINK.sub(refresh, line)
 
 
 def link_target(link, source):
@@ -313,13 +284,60 @@ def link_target(link, source):
     return Path(os.path.normpath(source.parent / dest))
 
 
+def expected_links(notes, indexed, domains, closed, moves=None):
+    """Yield each note's path and lines with the note every known ID should open there.
+
+    In a domain note, an ID opens the list holding the item or the journal day that
+    closed it. In a priority list, it opens the domain note that the item's own entry
+    links to. After closing, that is a domain note that still has the item's checkbox,
+    or else the journal day. Leave out external sources.
+    """
+    moves = moves or {}
+    lists = closed | {
+        key: moves.get(row.path, row.path) for key, row in indexed.items()
+    }
+    subjects = (
+        closed
+        | {key: refs[0].path for key, refs in domains.items()}
+        | {key: link_target(row.link, row.path) for key, row in indexed.items()}
+    )
+    for path, lines in notes.items():
+        if "references" not in path.parts:
+            yield path, lines, lists if path.is_relative_to(DOMAINS) else subjects
+
+
+def refresh_links(notes, indexed, domains, closed, moves=None):
+    """Repair item links in place, accounting for planned priority moves.
+
+    Cover links in the text as well as those at the end of a checkbox. Repair an invalid
+    destination of a priority entry only when the domain choice is unambiguous.
+    """
+    for key, row in indexed.items():
+        choices = {item_link(key, row.path, ref.path) for ref in domains.get(key, ())}
+        if row.link not in choices and len(choices) == 1:
+            (link,) = choices
+            prefix, _, suffix = notes[row.path][row.number].rpartition(row.link)
+            notes[row.path][row.number] = prefix + link + suffix
+            row.link = link
+    for path, lines, targets in expected_links(notes, indexed, domains, closed, moves):
+
+        def refresh(match, path=path, targets=targets):
+            """Return the ID link with its current destination, or anything else as is."""
+            key = match["key"]
+            return item_link(key, path, targets[key]) if key in targets else match[0]
+
+        for number, line in list(unfenced_lines(lines)):
+            lines[number] = ID_LINK.sub(refresh, line)
+
+
 def validate(notes, closed=None):
     """Return the priority index after checking coverage, links and completion.
 
     An open priority entry must point to one of its domain copies. A checked one waits
     for the turn to finish and only needs an existing domain note. All copies must
-    agree on checkbox state. Copies of a closed item link to the journal day. An item
-    in a priority list must not look closed in the journal.
+    agree on checkbox state. Every ID link, also in the middle of a text, opens the note
+    that expected_links names. Skip links whose label is not a known ID. An item in a
+    priority list must not look closed in the journal.
     """
     closed = read_closures() if closed is None else closed
     indexed, domains = group(entries(notes), closed)
@@ -351,8 +369,16 @@ def validate(notes, closed=None):
         for ref in refs:
             if ref.link != item_link(key, ref.path, target):
                 errors.append(f"{ref.location()}: {key} must link to {target}")
+    for path, lines, targets in expected_links(notes, indexed, domains, closed):
+        for number, line in unfenced_lines(lines):
+            for match in ID_LINK.finditer(line):
+                key = match["key"]
+                target = targets.get(key)
+                if target and match[0] != item_link(key, path, target):
+                    errors.append(f"{path}:{number + 1}: {key} must link to {target}")
     if errors:
-        raise ValueError("\n".join(errors))
+        # A wrong link at the end of a checkbox is found twice.
+        raise ValueError("\n".join(dict.fromkeys(errors)))
     return indexed
 
 
@@ -586,129 +612,127 @@ def write_note(path, content):
             Path(temp.name).unlink(missing_ok=True)
 
 
-def set_aside(notes):
-    """Move the contents of the Eisenhower folder into a unique timestamped folder and reset lists.
+def require_committed(*folders):
+    """Refuse to continue if any of the folders has edits that Git can't restore."""
+    status = subprocess.run(
+        ["git", "status", "--porcelain", "--untracked-files=all", "--", *folders],
+        capture_output=True,
+        check=False,
+        text=True,
+    )
+    if status.returncode:
+        raise ValueError(f"Could not check for uncommitted edits: {status.stderr}")
+    if status.stdout:
+        raise ValueError(f"Commit these edits first:\n{status.stdout.rstrip()}")
 
-    Everything inside moves, including Unplanned and subfolders, and nothing else in
-    priorities does. Unplanned is not recreated, because sync adds it when needed.
-    Files under a references folder keep their contents unchanged. Rebase relative symlinks and
-    Markdown links, keeping item backlinks with their saved rows. Validate that the ID
-    set survived and undo completed file operations on handled I/O or validation errors.
+
+def lists_to_join(matrix, subfolders, leave_others):
+    """Return the Markdown files to set aside in their final order.
+
+    Stop on subfolders and on files that cannot be joined, unless the user has chosen
+    what to do with them. External sources and symlinks cannot be joined. Ignore hidden
+    files, such as those an operating system adds.
+    """
+    visible = [
+        path
+        for path in sorted(matrix.rglob("*"))
+        if not any(part.startswith(".") for part in path.relative_to(matrix).parts)
+    ]
+    folders = [path for path in visible if path.is_dir() and not path.is_symlink()]
+    files = [
+        path
+        for path in visible
+        if path not in folders and (subfolders != "leave" or path.parent == matrix)
+    ]
+    joined = [
+        path
+        for path in files
+        if path.suffix.lower() == ".md"
+        and not path.is_symlink()
+        and "references" not in path.parts
+    ]
+    others = [path for path in files if path not in joined]
+    problems = []
+    if others and not leave_others:
+        problems.append(("Files that cannot be joined", others))
+    if folders and not subfolders:
+        problems.append(("Subfolders", folders))
+    if problems:
+        raise ValueError(
+            "Nothing was set aside. Ask the user what to do.\n"
+            + "\n".join(
+                f"{label}: {', '.join(map(str, paths))}" for label, paths in problems
+            )
+        )
+    if not joined:
+        raise ValueError(f"No lists to set aside in {matrix}.")
+    order = [*(path for path in LISTS if path != UNPLANNED), UNPLANNED]
+    return sorted(
+        joined,
+        key=lambda path: (order.index(path) if path in order else len(order), path),
+    )
+
+
+def set_aside(notes, subfolders=None, leave_others=False):
+    """Join the Eisenhower lists into one dated file and start fresh ones.
+
+    Each list follows a heading with its original path. Unplanned is not recreated,
+    because sync adds it when needed. This only handles a normal run. It requires a
+    committed starting point and stops on any problem, so that AI can repair the rest.
     """
     before = validate(notes)
-    if SET_ASIDE.is_symlink():
-        raise ValueError(f"Unexpected symlink: {SET_ASIDE}")
-    matrix = PRIORITIES / "eisenhower"
-    if matrix.is_symlink():
-        raise ValueError(f"Unexpected symlink: {matrix}")
-    reset_lists = [
-        path for path in LISTS if path.parent == matrix and path != UNPLANNED
-    ]
+    require_committed(PRIORITIES, DOMAINS)
+    joined = lists_to_join(CURRENT, subfolders, leave_others)
     moment = notebook_time()
-    while True:
-        folder = SET_ASIDE / moment.strftime("%Y-%m-%d-%H%M%S")
-        if not os.path.lexists(folder):
-            break
-        moment += timedelta(seconds=1)
-    # Map every path inside the folder so links can follow individual files.
-    moves = {
-        path: folder / path.relative_to(matrix)
-        for path in [matrix, *sorted(matrix.rglob("*"))]
-    }
+    target = SET_ASIDE / f"{moment:%Y-%m-%d-%H%M%S}.md"
+    if target.exists():
+        raise ValueError(f"{target} already exists. Try again.")
+    moves = dict.fromkeys(joined, target)
+    fresh = [path for path in LISTS if path != UNPLANNED]
     from material import link_edits, rewrite
 
-    incoming = [
-        (path, old, new)
-        for path, old, new in link_edits(moves, retained=[matrix, *reset_lists])
-        if path not in moves.values()
-    ]
-    # Ordinary links to the folder and reset lists stay active. Item links follow the saved rows.
-    changes = {path: (old, new) for path, old, new in incoming}
-    originals = {
-        p: "".join(lines) for p, lines in notes.items() if p.is_relative_to(DOMAINS)
-    }
-    for path, (old, new) in changes.items():
-        if path in originals:
-            if old != originals[path]:
-                raise ValueError(f"{path} changed during set aside")
-            notes[path] = new.splitlines(keepends=True)
+    parts = [f"# Set aside on {moment:%Y-%m-%d} at {moment:%H:%M:%S}"]
+    for path in joined:
+        text = rewrite(path.read_text(), path, target, moves).strip("\n")
+        parts += ["---", f"`{path.as_posix()}`", "---", *([text] if text else [])]
+    changes = {target: "\n\n".join(parts) + "\n"}
+    # Ordinary links to the four standard lists stay active. Item links follow the saved rows.
+    for path, _, new in link_edits(moves, retained=fresh):
+        if path != target:
+            changes[path] = new
+            if path in notes:
+                notes[path] = new.splitlines(keepends=True)
+    originals = {path: "".join(lines) for path, lines in notes.items()}
     closed = read_closures()
     refresh_links(notes, *group(entries(notes), closed), closed, moves=moves)
     for path, old in originals.items():
-        new = "".join(notes[path])
-        if old != new:
-            changes[path] = (old, new)
-    incoming = [(path, *pair) for path, pair in changes.items()]
-    repaired = []
-    originals = {}
-    rewrites = {}
-    symlinks = {}
-    for path, target in moves.items():
-        if path.is_symlink():
-            old = path.readlink()
-            if not old.is_absolute():
-                dest = Path(os.path.normpath(path.parent / old))
-                symlinks[path] = (
-                    old,
-                    os.path.relpath(moves.get(dest, dest), target.parent),
-                )
-            continue
-        if (
-            path.is_file()
-            and path.suffix.lower() == ".md"
-            and "references" not in path.parts
-        ):
-            content = path.read_bytes()
-            updated = rewrite(content.decode("utf-8"), path, target, moves)
-            if updated.encode() != content:
-                originals[path] = content
-                rewrites[path] = updated
-    SET_ASIDE.mkdir(exist_ok=True)
-    existed = matrix.is_dir()
-    matrix.mkdir(exist_ok=True)
-    moved = False
-    created = []
+        text = "".join(notes[path])
+        if path.is_relative_to(DOMAINS) and text != old:
+            changes[path] = text
+    for path in fresh:
+        lines = []
+        ensure_intro(path, lines)
+        changes[path] = "".join(lines)
     try:
-        # Renaming the folder puts its contents directly in the dated folder.
-        matrix.rename(folder)
-        moved = True
-        for path, (_, destination) in symlinks.items():
-            moves[path].unlink()
-            moves[path].symlink_to(destination)
-        for path, updated in rewrites.items():
-            write_note(moves[path], updated)
-        matrix.mkdir()
-        for path in reset_lists:
-            lines = []
-            ensure_intro(path, lines)
-            write_note(path, "".join(lines))
-            created.append(path)
-        for path, old, new in incoming:
-            if path.read_bytes().decode() != old:
-                raise ValueError("A note changed during link repair.")
-            write_note(path, new)
-            repaired.append((path, old))
+        for path, text in changes.items():
+            write_note(path, text)
+        for path in joined:
+            if path not in fresh:
+                path.unlink()
+        if subfolders == "join":
+            for folder in sorted({path.parent for path in joined}, reverse=True):
+                while folder.exists() and not any(folder.iterdir()):
+                    folder.rmdir()
+                    folder = folder.parent
         after = validate(read_notes())
         if before.keys() != after.keys():
-            raise ValueError("Set aside changed the set of tracked IDs")
-    except ValueError, OSError:
-        for path, old in reversed(repaired):
-            write_note(path, old)
-        for path in created:
-            path.unlink()
-        if moved:
-            if matrix.is_dir():
-                matrix.rmdir()
-            folder.rename(matrix)
-        for path, (destination, _) in symlinks.items():
-            path.unlink(missing_ok=True)
-            path.symlink_to(destination)
-        for path, content in originals.items():
-            path.write_bytes(content)
-        if not existed:
-            matrix.rmdir()
-        raise
-    print(f"Saved priorities in {folder}.")
+            lost = ", ".join(sorted(before.keys() ^ after.keys()))
+            raise ValueError(f"These item IDs went missing or appeared: {lost}")
+    except (OSError, ValueError) as error:
+        raise ValueError(
+            f"Set aside stopped after it began changing files: {error}"
+        ) from error
+    print(f"Saved {len(joined)} lists in {target}.")
 
 
 def planned_changes(notes, originals):
@@ -791,13 +815,24 @@ def report_waiting(notes):
 def main():
     """Run one item operation under an exclusive checkout-local lock.
 
-    Check and new-id leave the notes unchanged. Set-aside manages its own file moves.
+    Check and new-id leave the notes unchanged. Set-aside writes its own files.
     Other actions save reconciled buffers before printing newly assigned IDs.
     """
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
-    for action in ("check", "sync", "set-aside"):
+    for action in ("check", "sync"):
         actions.add_parser(action)
+    aside = actions.add_parser("set-aside")
+    aside.add_argument(
+        "--subfolders",
+        choices=("leave", "join"),
+        help="leave subfolders untouched or also join the lists in them",
+    )
+    aside.add_argument(
+        "--leave-other-files",
+        action="store_true",
+        help="leave files that cannot be joined untouched",
+    )
     ids = actions.add_parser("new-id")
     ids.add_argument("count", type=int, nargs="?", default=1, help="how many to print")
     args = parser.parse_args()
@@ -822,7 +857,7 @@ def main():
                 print(new_id(used))
             return
         if args.action == "set-aside":
-            set_aside(notes)
+            set_aside(notes, args.subfolders, args.leave_other_files)
             return
         originals = original_text(notes)
         assigned = update(notes)

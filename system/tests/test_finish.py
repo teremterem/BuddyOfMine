@@ -19,8 +19,8 @@ with patch.object(sys, "path", [str(scripts), *sys.path]):
     import turn
 
 git = parallel.git
-TODAY = Path("priorities/eisenhower/do-today.md")
-WORK = Path("domains/work.md")
+TODAY = Path("content/priorities/current-view/do-today.md")
+WORK = Path("content/domains/work.md")
 
 
 def check(path, key):
@@ -59,7 +59,7 @@ class TestFinish:
         os.chdir("first")
         Path(".gitignore").write_text(".cache/\n")
         TODAY.parent.mkdir(parents=True)
-        WORK.parent.mkdir()
+        WORK.parent.mkdir(parents=True)
         keys = ("AAAA1", "BBBB2", "CCCC3")
         TODAY.write_text(
             "# Do today\n\n"
@@ -67,7 +67,10 @@ class TestFinish:
         )
         WORK.write_text(
             "# Work\n\nOld plan.\n\n"
-            + "".join(f"- [ ] Item {k} [{k}](../{TODAY})\n" for k in keys)
+            + "".join(
+                f"- [ ] Item {k} [{k}](../priorities/current-view/{TODAY.name})\n"
+                for k in keys
+            )
         )
         git("add", "--all")
         git("commit", "--quiet", "-m", "base")
@@ -135,18 +138,18 @@ class TestFinish:
         ]
         assert f"[Commit {sha[:7]}]" in manual[1]
         assert (
-            "**Closed**\n\n- [x] Item AAAA1 [AAAA1](../../../domains/work.md)\n"
+            "**Closed**\n\n- [x] Item AAAA1 [AAAA1](../../../content/domains/work.md)\n"
             in (manual[1])
         )
-        assert "- [x] Already [done](../../../domains/more.md) [" in manual[1]
+        assert "- [x] Already [done](../../../content/domains/more.md) [" in manual[1]
         assert "BBBB2" not in manual[1]
         assert request[1].endswith(
-            "Request.\n\n**Closed**\n\n- [x] Item BBBB2 [BBBB2](../../../domains/work.md)"
+            "Request.\n\n**Closed**\n\n- [x] Item BBBB2 [BBBB2](../../../content/domains/work.md)"
         )
-        assert f"/blob/{sha}/domains/work.md?plain=1#L3-L3)" in deleted[1]
+        assert f"/blob/{sha}/content/domains/work.md?plain=1#L3-L3)" in deleted[1]
         assert re.findall(r"\[([ABC]{4}[123])\]", TODAY.read_text()) == ["CCCC3"]
         assert not items.UNPLANNED.exists()
-        assert "[AAAA1](../journal/" in WORK.read_text()
+        assert "[AAAA1](../../journal/" in WORK.read_text()
         assert list(items.validate(items.read_notes())) == ["CCCC3"]
         assert parallel.tip() == turn.head()
         assert parallel.batch() is None
@@ -154,16 +157,16 @@ class TestFinish:
 
     def test_deletions_share_one_entry_per_commit(self):
         for name in ("first", "second", "third", "fourth"):
-            Path(f"domains/{name}.md").write_text(f"# The {name}\n\nText.\n")
+            Path(f"content/domains/{name}.md").write_text(f"# The {name}\n\nText.\n")
         git("add", "--all")
         git("commit", "--quiet", "-m", "notes")
         git("push", "--quiet", "origin", "HEAD:refs/heads/main")
-        Path("domains/first.md").unlink()
-        Path("domains/second.md").unlink()
+        Path("content/domains/first.md").unlink()
+        Path("content/domains/second.md").unlink()
         sha = self.preserve()
         journal_tools.describe_manual(sha, "You deleted two notes.")
-        Path("domains/third.md").unlink()
-        Path("domains/fourth.md").unlink()
+        Path("content/domains/third.md").unlink()
+        Path("content/domains/fourth.md").unlink()
         # The order in which they are described must not split a commit's entry.
         for name, commit in (
             ("first", sha),
@@ -172,7 +175,7 @@ class TestFinish:
             ("fourth", None),
         ):
             journal_tools.describe_deletion(
-                Path(f"domains/{name}.md"), None, commit, f"All of {name}."
+                Path(f"content/domains/{name}.md"), None, commit, f"All of {name}."
             )
         self.finish("Request.")
 
@@ -263,7 +266,7 @@ class TestFinish:
         check(TODAY, "AAAA1")
         self.finish("First chat.")
         os.chdir(self.second)
-        Path("domains/other.md").write_text("# Other\n")
+        Path("content/domains/other.md").write_text("# Other\n")
         # The first chat publishes after this one has checked for newer work.
         with patch.object(turn, "advance"):
             self.finish("Second chat.")

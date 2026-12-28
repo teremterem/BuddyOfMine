@@ -8,8 +8,9 @@ import tempfile
 from pathlib import Path
 
 import buddy_tools
+from notebook import NOT_PRIVATE
 
-CHECKED = ["--", ".", ":(exclude)backstage/**", ":(exclude,glob)**/references/**"]
+CHECKED = ["--", ".", NOT_PRIVATE, ":(exclude,glob)**/references/**"]
 MAINTAINED = [*CHECKED, ":(exclude)archive/**", ":(exclude).agents/**"]
 SCRIPTS = Path(__file__).resolve().parent
 

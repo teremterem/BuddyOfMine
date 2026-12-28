@@ -14,6 +14,7 @@ scripts = Path(__file__).resolve().parents[1] / "scripts"
 with patch.object(sys, "path", [str(scripts), *sys.path]):
     import discovery
     import material
+    import notebook
     import vtt_remove_ids
     import vtt_transcript
 
@@ -31,7 +32,9 @@ class TestNoteTools:
         Path("references").mkdir()
         Path("references/source.md").write_text("[external](missing.md)")
         note = Path("index.md")
-        note.write_text("[ok](a%20b.md) `[code](missing.md)` [draft](backstage/x.md)")
+        note.write_text(
+            "[ok](a%20b.md) `[code](missing.md)` [draft](content/backstage/x.md)"
+        )
         with patch.object(subprocess, "call", return_value=0) as items:
             assert not check_links(root)
             assert (
@@ -105,10 +108,10 @@ class TestNoteTools:
                 subprocess.run(["git", *args], check=True)
 
         subprocess.run(["git", "init", "--quiet"], check=True)
-        note = Path("domains/note.md")
-        private = Path("backstage/private-name.md")
+        note = Path("content/domains/note.md")
+        private = Path("content/backstage/private-name.md")
         for path in (note, private):
-            path.parent.mkdir()
+            path.parent.mkdir(parents=True)
             path.write_text("- [ ] Task\nOld text\n")
         Path(".gitignore").write_text(".cache/\n")
         commit()
@@ -118,7 +121,7 @@ class TestNoteTools:
         sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
         discovery.summary(sha[:7])
         output = capsys.readouterr().out
-        assert "M domains/note.md\n  check completed-task sync\n" in output
+        assert "M content/domains/note.md\n  check completed-task sync\n" in output
         assert "private-name" not in output
         assert not Path("journal").exists()
         ((path, draft),) = discovery.journal_tools.pending()
@@ -126,6 +129,34 @@ class TestNoteTools:
         assert draft["commit"] == sha
         assert draft["backstage"]
         assert not draft["text"]
+
+    def test_drafts_stay_private(self):
+        assert notebook.is_private(Path("content/backstage/2026/12/28/x.md"))
+        assert notebook.NOT_PRIVATE == ":(exclude)content/backstage/**"
+        with pytest.raises(ValueError, match="exact private folder name"):
+            material.safe(Path("content/Backstage/x.md"))
+
+    @pytest.mark.parametrize("name", ["content", "content/backstage"])
+    def test_folders_with_drafts_are_never_archived(self, name):
+        Path("content/backstage").mkdir(parents=True)
+        with pytest.raises(ValueError):
+            material.place("archive", Path(name), None)
+        assert Path(name).is_dir()
+
+    @pytest.mark.parametrize(
+        ("source", "target"),
+        [
+            ("content/domains/travel/rail.md", "travel/rail.md"),
+            ("content/priorities/old.md", "priorities/old.md"),
+        ],
+    )
+    def test_archive_keeps_the_subject_path(self, monkeypatch, source, target):
+        monkeypatch.setattr(material, "today", lambda: "2026-12-28")
+        monkeypatch.setattr(material.subprocess, "run", lambda *a, **k: None)
+        Path(source).parent.mkdir(parents=True)
+        Path(source).write_text("# Old\n")
+        material.place("archive", Path(source), None)
+        assert Path("archive/2026/12/28", target).is_file()
 
     def test_pickup_searches_tracked_and_new_notes(self, capsys):
         def git(*args):
@@ -139,7 +170,7 @@ class TestNoteTools:
         for name in (
             "tracked.md",
             "deleted.md",
-            "backstage/new draft é.md",
+            "content/backstage/new draft é.md",
             "ignored/note.md",
             ".hidden/note.md",
             "folder/.hidden/note.md",
@@ -157,7 +188,7 @@ class TestNoteTools:
         discovery.pickup()
         assert sorted(capsys.readouterr().out.splitlines()) == [
             "2 eligible comment locations.",
-            "backstage/new draft é.md:2-2",
+            "content/backstage/new draft é.md:2-2",
             "tracked.md:2-2",
         ]
 

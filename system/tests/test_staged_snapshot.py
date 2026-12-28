@@ -31,7 +31,7 @@ assert list(Path('public/empty').iterdir()) == []
 assert not Path('public/.hidden').exists()
 assert not Path('other').exists()
 assert not Path('linked').exists()
-assert not Path('backstage').exists()
+assert not Path('content/backstage').exists()
 assert not Path('shortcut').exists()
 assert Path('source.md').read_text() == '[target](target.md)'
 assert Path('target.md').exists(), 'missing staged destination'
@@ -40,14 +40,18 @@ assert Path('target.md').exists(), 'missing staged destination'
     (root / "a file.bin").write_bytes(bytes(range(256)) * 5000)
     (root / "empty").touch()
     (root / ".hidden").touch()
-    for path in ("public/empty", "public/.hidden", "backstage/private"):
+    for path in (
+        "public/empty",
+        "public/.hidden",
+        "content/backstage/private",
+    ):
         (root / path).mkdir(parents=True)
         (root / path / ".gitkeep").touch()
     (root / "other").mkdir()
     (root / "other/.ignored").touch()
     (root / "linked").mkdir()
     (root / "linked/.gitkeep").symlink_to("../target.md")
-    (root / "backstage/example").touch()
+    (root / "content/backstage/example").touch()
     (root / "shortcut").symlink_to("target.md")
     (root / "source.md").write_text("[target](target.md)")
     (root / "target.md").touch()

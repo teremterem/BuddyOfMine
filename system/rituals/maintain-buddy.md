@@ -8,7 +8,23 @@ Use this ritual when proposing instruction changes or changing Buddy itself. Edi
 
 The user must authorize each specific change, as [AGENTS.md — Changes to Buddy itself](../../AGENTS.md) describes. This includes a change requested in a PR comment handled through [Resolve comments](resolve-comments.md).
 
-Explain what would change and why in plain language, normally in the invoking chat. Do not reproduce verbatim instruction chunks or imitate a diff. Use a separate proposal note in the relevant project folder under `domains/` when the user requests one, when a deferred decision needs a dedicated place to resume, or when related changes or alternatives benefit from a coherent document the user can review or comment on. A small proposal explainable in the current chat does not need a separate file. If permission is pending, capture the proposal and continue independent work.
+Explain what would change and why in plain language, normally in the invoking chat. Do not reproduce verbatim instruction chunks or imitate a diff. Use a separate proposal note in the relevant project folder under `content/domains/` when the user requests one, when a deferred decision needs a dedicated place to resume, or when related changes or alternatives benefit from a coherent document the user can review or comment on. A small proposal explainable in the current chat does not need a separate file. If permission is pending, capture the proposal and continue independent work.
+
+## Portability
+
+Keep every change to Buddy as independent as practical of any particular agent harness, AI model, operating system or local environment. This covers instructions, skills, scripts, tests and configuration.
+
+- Describe the needed outcome or capability and let the agent use whatever its harness provides. Name a specific tool, setting or product only as an example.
+- Never hard-code or guess a location, setting or command that belongs to one harness or computer. Have the agent or user supply it, or detect it reliably.
+- Prefer open conventions and Python’s cross-platform features to shell commands and paths that work on only one system.
+- When something specific is unavoidable, keep it small and separate, leave other environments working and document why it is needed.
+- Before finishing, check the change for such assumptions. Report which environments you tested and any known limits.
+
+## Backward compatibility
+
+Buddy has no users besides its author. Change formats, paths and behavior freely. Update the repository to the new form and remove support for the old one in the same change. Leave the old form and the lack of support for it out of instructions, guides, code comments and release notes. The journal may record what changed.
+
+This rule ends when Buddy gets other users. If anything suggests that someone else has started using it or is about to, ask the user whether to remove this section.
 
 ## Implementation and verification
 

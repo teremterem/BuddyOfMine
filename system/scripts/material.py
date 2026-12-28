@@ -12,7 +12,8 @@ import sys
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
 
-from items import ROOT, today, write_note
+from items import DOMAINS, ROOT, today, write_note
+from notebook import BACKSTAGE, CONTENT, is_private
 from parallel import report_status
 
 
@@ -99,7 +100,7 @@ def link_edits(moves, retained=()):
     edits = []
     for source in public_notes():
         target = mapped(source, moves)
-        if target.parts[0] == "backstage" or "references" in target.parts:
+        if is_private(target) or "references" in target.parts:
             continue
         mapping = (
             moves
@@ -127,8 +128,8 @@ def safe(path):
         raise ValueError(
             "Use an exact repository-relative path without hidden or parent components."
         )
-    if path.parts[0].lower() == "backstage" and path.parts[0] != "backstage":
-        raise ValueError("Use the exact private folder name: backstage")
+    if is_private(Path(str(path).lower())) and not is_private(path):
+        raise ValueError(f"Use the exact private folder name: {BACKSTAGE.as_posix()}")
     if any(p.is_symlink() for p in (path, *path.parents)):
         raise ValueError("Select a path without symlink components.")
     return path
@@ -142,7 +143,7 @@ def place(action, source, folder):
     in reverse order and move the source back.
     """
     source = safe(source)
-    private = source.parts[0] == "backstage"
+    private = is_private(source)
     if not source.exists():
         raise ValueError("Named source does not exist.")
     if source.is_dir() and (action != "archive" or private):
@@ -152,27 +153,33 @@ def place(action, source, folder):
         if (
             folder is None
             or "references" not in safe(folder).parts
-            or folder.parts[0] == "backstage"
+            or is_private(folder)
         ):
             raise ValueError("Choose the intended references folder outside backstage.")
         target = folder / source.name
     elif action == "consume":
         if (not private and "references" in source.parts) or (
-            private and re.match(r"^backstage/\d{4}/\d{2}/\d{2}/", str(source))
+            private
+            and re.match(
+                rf"^{BACKSTAGE.as_posix()}/\d{{4}}/\d{{2}}/\d{{2}}/", source.as_posix()
+            )
         ):
             print("Read named source in place:", source)
             return
-        target = Path("backstage") / day / source.name
+        target = BACKSTAGE / day / source.name
     else:
         target = (
-            Path("backstage") / day / source.name
+            BACKSTAGE / day / source.name
             if private
             else Path("archive")
             / day
-            / (
-                source.relative_to("domains")
-                if source.parts[0] == "domains"
-                else source
+            / next(
+                (
+                    source.relative_to(root)
+                    for root in (DOMAINS, CONTENT)
+                    if source.is_relative_to(root)
+                ),
+                source,
             )
         )
     safe(target)
@@ -182,7 +189,8 @@ def place(action, source, folder):
     if (
         os.path.lexists(target)
         or target.is_relative_to(source)
-        or source == Path("backstage")
+        or BACKSTAGE.is_relative_to(source)
+        or source == DOMAINS
     ):
         report_status("placement", "decision", reason="Collision or overlapping paths")
         raise ValueError("Destination collision or overlapping paths.")

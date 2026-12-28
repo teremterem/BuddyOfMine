@@ -7,6 +7,10 @@ from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+CONTENT = Path("content")
+BACKSTAGE = CONTENT / "backstage"
+NOT_PRIVATE = f":(exclude){BACKSTAGE.as_posix()}/**"
+
 USER_REQUEST = "User request"
 MANUAL_CHANGE = "Manual change"
 DELETED = "Deleted content"
@@ -31,6 +35,11 @@ def unfenced_lines(lines):
             fence = match[1]
         else:
             yield number, line
+
+
+def is_private(path):
+    """Say whether a repository-relative path is the drafting folder or inside it."""
+    return path.is_relative_to(BACKSTAGE)
 
 
 def pages():

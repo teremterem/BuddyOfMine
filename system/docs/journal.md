@@ -27,11 +27,11 @@ You asked which exam topics are left. The answer is in [University DB final](../
 
 ## 2026-12-24T09:12:40+02:00 — Deleted content
 
-- [Last version of “Optional textbooks”](https://github.com/…/blob/5d6e7f8…/domains/db-exam.md?plain=1#L12-L30) in `domains/db-exam.md`
+- [Last version of “Optional textbooks”](https://github.com/…/blob/5d6e7f8…/domains/db-exam.md?plain=1#L12-L30) in `content/domains/db-exam.md`
 
     The list of five optional textbooks. You decided to use only the lecture notes.
 
-- [Last version of “domains/old-course”](https://github.com/…/tree/5d6e7f8…/domains/old-course)
+- [Last version of “content/domains/old-course”](https://github.com/…/tree/5d6e7f8…/domains/old-course)
 
     All notes from the course you dropped.
 ```
